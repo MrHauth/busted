@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rolling Thunder — Soft-launch A/B test</title>
+<style>
+  :root { --a: #ff2d55; --a2: #3fb8ff; --b: #ff8a1f; --b2: #ffd36b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #07080c; color: #fff; font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+  body { background: radial-gradient(1200px 600px at 20% -10%, rgba(63,184,255,.18), transparent 60%), radial-gradient(1000px 600px at 90% 110%, rgba(255,138,31,.18), transparent 60%), #07080c; }
+  header { text-align: center; padding: 42px 16px 10px; }
+  .logo { font-family: 'Arial Black', Impact, sans-serif; font-weight: 900; font-style: italic; text-transform: uppercase; line-height: .86; letter-spacing: -.02em; font-size: clamp(44px, 8vw, 96px); }
+  .logo .l2 { display: block; font-size: 1.12em; background: linear-gradient(180deg, #fff6d0 0%, #ffd36b 40%, #ff5a1f 70%, #6a0b0b 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin-top: 14px; color: #9aa6b8; letter-spacing: .28em; text-transform: uppercase; font-size: 12px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 26px; max-width: 1180px; margin: 26px auto; padding: 0 20px 30px; }
+  .card { position: relative; display: block; border-radius: 18px; overflow: hidden; text-decoration: none; color: #fff; background: #11131a; border: 1px solid rgba(255,255,255,.08); box-shadow: 0 20px 60px rgba(0,0,0,.55); transition: transform .25s, box-shadow .25s, border-color .25s; }
+  .card:hover { transform: translateY(-4px); box-shadow: 0 28px 80px rgba(0,0,0,.7); }
+  .card.a:hover { border-color: var(--a2); } .card.b:hover { border-color: var(--b); }
+  .card img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+  .card .shade { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(5,6,10,.92) 62%); pointer-events: none; }
+  .card .body { position: relative; padding: 0 22px 22px; margin-top: -84px; }
+  .tag { display: inline-block; font-weight: 800; font-size: 11px; letter-spacing: .25em; padding: 6px 10px; border-radius: 6px; }
+  .a .tag { background: linear-gradient(90deg, var(--a), #8a2be2); } .b .tag { background: linear-gradient(90deg, var(--b), #d8462a); }
+  h2 { margin: 10px 0 6px; font-family: 'Arial Black', Impact, sans-serif; font-style: italic; text-transform: uppercase; font-size: 30px; letter-spacing: -.01em; }
+  p { margin: 0 0 12px; color: #c4cad6; font-size: 14px; line-height: 1.45; }
+  ul { margin: 0 0 16px; padding-left: 18px; color: #aeb6c4; font-size: 13px; line-height: 1.6; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { padding: 12px 18px; border-radius: 10px; font-weight: 800; letter-spacing: .12em; font-size: 12px; text-transform: uppercase; text-decoration: none; color: #fff; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); }
+  .a .btn.go { background: linear-gradient(90deg, #2a7bff, #8a2be2); border: 0; } .b .btn.go { background: linear-gradient(90deg, #ff8a1f, #d8462a); border: 0; }
+  section.help { max-width: 1180px; margin: 0 auto 50px; padding: 0 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; color: #aeb6c4; font-size: 13px; line-height: 1.7; }
+  section.help div { background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); border-radius: 14px; padding: 16px 20px; }
+  h3 { margin: 0 0 6px; color: #fff; font-size: 13px; letter-spacing: .2em; text-transform: uppercase; }
+  kbd { display: inline-block; min-width: 22px; text-align: center; padding: 1px 6px; border-radius: 5px; background: #1c2030; border: 1px solid #2c3246; color: #fff; font-size: 12px; font-family: inherit; }
+  .warn { display: none; max-width: 760px; margin: 0 auto 20px; padding: 12px 16px; border-radius: 10px; background: #3a1414; border: 1px solid #7a2a2a; color: #ffd0d0; font-size: 13px; text-align: center; }
+  footer { text-align: center; color: #5d6678; font-size: 12px; padding-bottom: 30px; }
+  footer a { color: #8090a8; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Rolling<span class="l2">Thunder &#9889;</span></div>
+  <div class="sub">Soft-launch candidate · pick a build to test</div>
+</header>
+<div class="warn" id="warn">You opened this file directly from disk. Browsers block 3D assets that way — run <b>start.command</b> (Mac), <b>start.bat</b> (Windows) or <b>start.sh</b> (Linux) instead.</div>
+<main data-only="A">
+  <a class="card a" href="build-a.html">
+    <img src="img/card-a.jpg" alt="Build A — Night Heist">
+    <div class="shade"></div>
+    <div class="body">
+      <span class="tag">BUILD A</span>
+      <h2>Night Heist</h2>
+      <p>Rain-soaked downtown after midnight. Mirror-wet asphalt, neon, heavy bloom, cinematic chase camera.</p>
+      <ul>
+        <li>Planar reflections on wet roads, puddles, neon signage</li>
+        <li>Heavier, grippier muscle car (Thunder GT)</li>
+        <li>Lower, wider cinematic camera</li>
+      </ul>
+      <div class="row"><span class="btn go">Play build A</span><span class="btn" onclick="event.preventDefault();location.href='build-a.html?q=low'">Low graphics</span></div>
+    </div>
+  </a>
+  <a class="card b" href="build-b.html">
+    <img src="img/card-b.jpg" alt="Build B — Golden Hour">
+    <div class="shade"></div>
+    <div class="body">
+      <span class="tag">BUILD B</span>
+      <h2>Golden Hour</h2>
+      <p>Sunset over the grid. Dry streets, long shadows, warm grade — and a supercar that loves to slide.</p>
+      <ul>
+        <li>Low sun, long building shadows, warm filmic grade</li>
+        <li>Punchier, looser supercar (Thunder RS) — more drift</li>
+        <li>Nitro on <kbd>Shift</kbd> / on-screen button</li>
+      </ul>
+      <div class="row"><span class="btn go">Play build B</span><span class="btn" onclick="event.preventDefault();location.href='build-b.html?q=low'">Low graphics</span></div>
+    </div>
+  </a>
+</main>
+<section class="help">
+  <div>
+    <h3>The heist</h3>
+    You've just hit the bank. Lose the police and reach the green safehouse beacon before the timer runs out. Heat drops while you're out of their sight; crashes cost loot. Stop next to a car and press <kbd>E</kbd> to carjack it.
+  </div>
+  <div>
+    <h3>Keyboard</h3>
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows drive · <kbd>Space</kbd> handbrake · <kbd>Shift</kbd> nitro (B) · <kbd>C</kbd> cockpit/chase cam · <kbd>Q</kbd> look back · <kbd>E</kbd> carjack · <kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>R</kbd> restart · <kbd>M</kbd> mute
+  </div>
+  <div>
+    <h3>Phone / tablet</h3>
+    Landscape. On-screen steer left/right, gas, brake, handbrake, nitro and camera buttons. Graphics defaults to <b>Low</b> on mobile; switch on the title screen.
+  </div>
+</section>
+<footer>Prototype build · all third-party assets CC0 / MIT — see <a href="CREDITS.md">CREDITS.md</a></footer>
+<script>if (location.protocol === 'file:') document.getElementById('warn').style.display = 'block';</script>
+<script>document.querySelectorAll('.card').forEach(c=>{if(!c.classList.contains('a'))c.remove()});</script></body>
+</html>

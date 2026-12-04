@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rolling Thunder — Build B: Golden Hour</title>
+<link rel="stylesheet" href="css/style.css">
+<script>window.RT_BUILD = 'B';</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="loading" class="overlay">
+  <div class="logo"><span class="l1">Rolling</span><span class="l2">Thunder<span class="bolt">&#9889;</span></span></div>
+  <div class="loadbar"><i id="loadFill"></i></div>
+  <div id="loadPct">Loading</div>
+  <div id="loadMsg"></div>
+</div>
+
+<div id="title" class="overlay">
+  <div class="logo"><span class="l1">Rolling</span><span class="l2">Thunder<span class="bolt">&#9889;</span></span></div>
+  <div class="tag" id="buildTag"></div>
+  <div class="tagline" id="buildTagline"></div>
+  <div class="press">TAP OR PRESS ENTER TO START</div>
+  <div class="row">
+    <button class="btn primary" id="btnPlay"><span>Start heist</span></button>
+    <button class="btn qbtn"><span>Graphics</span></button>
+    
+    <a class="btn" href="index.html"><span>Launcher</span></a>
+  </div>
+  <div class="controls">
+    <span><b>&#9664; &#9654;</b> steer · <b>GAS</b> / <b>BRAKE</b> pedals (or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>)</span>
+    <span><b>Live action</b> menu: get out, steal a car, camera…</span>
+    <span><kbd>Space</kbd> handbrake</span><span><kbd>F</kbd> get out / in</span><span><kbd>E</kbd> steal car</span><span><kbd>C</kbd> camera</span><span><kbd>Shift</kbd> nitro</span><span><kbd>Esc</kbd> menu</span>
+  </div>
+  <div class="mapcredit">Real district: <b>Downtown Dubai</b> · Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · Car: "Car Concept" by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0) · <a href="CREDITS.md" target="_blank">Credits</a></div>
+</div>
+
+<div id="hud">
+  <button id="menuBtn" class="hbtn" aria-label="Menu"><span class="ico">&#9776;</span><span>Menu</span></button>
+  <div id="topCenter">
+    <div id="stars" aria-label="Wanted level"></div>
+    <div id="objbox"><div id="objective">REACH THE SAFEHOUSE</div><div id="objSub"></div></div>
+  </div>
+  <div id="liveWrap">
+    <button id="liveBtn" class="hbtn" aria-haspopup="true" aria-expanded="false"><span class="ico">&#9889;</span><span>Live action</span><span class="caret">&#9662;</span></button>
+    <div id="liveMenu" role="menu"></div>
+  </div>
+  <canvas id="minimap" width="400" height="400"></canvas>
+  <div id="speedo"><div id="spdNum">0</div><div class="spdunit">km/h</div></div>
+  <div id="prompt"></div>
+  <div id="popups"></div>
+  <div id="bustRing"><svg viewBox="0 0 110 110"><circle id="bustArc" cx="55" cy="55" r="48"/></svg><span>BUSTED</span></div>
+  <div id="flash"></div>
+  <div id="legacy" hidden>
+    <div id="heatLabel"></div><i id="heatFill"></i><div id="evadeWrap"><i id="evadeFill"></i></div>
+    <div id="cash"></div><div id="bonus"></div><div id="timer"></div><div id="gear"></div><svg><circle id="spdArc"/></svg>
+    <div id="nitroWrap"><i id="nitroFill"></i></div>
+    <button id="hudCam"></button><button id="hudPause"></button><button id="tHB"></button><button id="tNitro"></button><button id="tJack"></button><button id="tLook"></button>
+  </div>
+</div>
+
+<div id="touch">
+  <div id="padL">
+    <button id="tLeft" class="pad" aria-label="Steer left"><svg viewBox="0 0 48 48"><path d="M30 8 L12 24 L30 40" /></svg><span>LEFT</span></button>
+    <button id="tRight" class="pad" aria-label="Steer right"><svg viewBox="0 0 48 48"><path d="M18 8 L36 24 L18 40" /></svg><span>RIGHT</span></button>
+  </div>
+  <div id="padR">
+    <button id="tBrake" class="pad pedal" aria-label="Brake / reverse"><svg viewBox="0 0 48 48"><rect x="10" y="12" width="28" height="24" rx="5"/><path d="M14 20h20M14 28h20"/></svg><span>BRAKE</span></button>
+    <button id="tGas" class="pad pedal gas" aria-label="Accelerator"><svg viewBox="0 0 48 48"><rect x="15" y="5" width="18" height="38" rx="5"/><path d="M19 13h10M19 20h10M19 27h10M19 34h10"/></svg><span>GAS</span></button>
+  </div>
+</div>
+
+<div id="pause" class="overlay">
+  <h2>MENU</h2>
+  <div class="stack">
+    <button class="btn primary" id="btnResume"><span>Resume</span></button>
+    <button class="btn" id="btnRestart"><span>Restart heist</span></button>
+    <button class="btn qbtn"><span>Graphics</span></button>
+    <button class="btn" id="btnMainMenu"><span>Main menu</span></button>
+  </div>
+  <div class="helpgrid">
+    <div><b>&#9664; &#9654;</b> steer &nbsp;·&nbsp; <b>GAS</b> go &nbsp;·&nbsp; <b>BRAKE</b> stop / reverse</div>
+    <div><b>Brake + steer</b> at speed = drift</div>
+    <div><b>Live action</b> (top right): get out / in, steal a car, camera, look back, horn, hazards<span class="nitroHelp">, nitro</span></div>
+    <div class="keys">Keyboard: WASD/arrows · Space handbrake · F get out/in · E steal · C camera · Q look back · H horn · Z hazards<span class="nitroHelp"> · Shift nitro</span> · Esc menu</div>
+  </div>
+</div>
+
+<div id="results" class="overlay">
+  <div class="card">
+    <h1 id="resTitle">ESCAPED</h1>
+    <div id="resReason"></div>
+    <div id="resRows"></div>
+    <div class="total"><span>TAKE-HOME</span><b id="resTotal">$0</b></div>
+    <div class="row">
+      <button class="btn primary" id="btnAgain"><span>Run it again</span></button>
+      
+      <a class="btn" href="index.html"><span>Launcher</span></a>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
