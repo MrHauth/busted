@@ -1,4 +1,4 @@
-# Rolling Thunder: soft-launch A/B prototype
+# Busted!: soft-launch A/B prototype
 
 ## Run it
 - **Mac:** double-click `start.command`. If macOS blocks it, right-click and choose Open.

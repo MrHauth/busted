@@ -1,4 +1,4 @@
-// Rolling Thunder v3: real-world district built from OpenStreetMap data
+// Busted! v3: real-world district built from OpenStreetMap data
 // (© OpenStreetMap contributors, ODbL). Same interface as the old grid City.
 import * as THREE from 'three';
 import { City, injectWet, newArr, quadT, quadUV, box, toGeo, mkCanvas } from './city.js';
@@ -82,7 +82,9 @@ export class OsmCity {
     this.buildStreetFurniture();
     this.buildSigns();
     if (this.scramble) { const s0 = this.scramble; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; this.lampHeads.push(new THREE.Vector3(s0.x + Math.cos(a) * 26, 7, s0.z + Math.sin(a) * 26)); } }
+    this.lampHeads.forEach((h, i) => { h.pi = i; }); this.poolN = this.lampHeads.length;
     City.prototype.buildLightPools.call(this);
+    this.poolMesh = this.groundGroup.children[this.groundGroup.children.length - 1];
     this.buildSpill();
     if (this.geo.trim.pos.length) { const m = new THREE.Mesh(toGeo(this.geo.trim), this.trimMat); m.castShadow = true; m.receiveShadow = true; this.root.add(m); this.geo.trim = newArr(); }
     this.buildHaze();
@@ -219,10 +221,10 @@ export class OsmCity {
     const [x0, z0, x1, z1] = this.bounds, m = 400;
     const g = new THREE.PlaneGeometry(x1 - x0 + m * 2, z1 - z0 + m * 2).rotateX(-Math.PI / 2);
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0 + 2 * m) / 3.2, uv.getY(i) * (z1 - z0 + 2 * m) / 3.2);
-    const ground = new THREE.Mesh(g, this.driveLeft ? this.alleyMat() : this.sandMat()); ground.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); ground.receiveShadow = true; this.groundGroup.add(ground);
+    const ground = new THREE.Mesh(g, this.driveLeft ? this.alleyMat() : this.sandMat()); ground.position.set((x0 + x1) / 2, -0.12, (z0 + z1) / 2); ground.receiveShadow = true; /* ground sunk 12 cm: never wins the depth test against roads, even on low-precision mobile depth */ this.groundGroup.add(ground);
     // parks / water / plazas
-    const park = new THREE.MeshStandardMaterial({ color: this.build.night ? 0x1d2a1c : 0x55603a, roughness: 1 });
-    const water = new THREE.MeshPhysicalMaterial({ color: this.build.night ? 0x050a12 : 0x16384a, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1 });
+    const park = new THREE.MeshStandardMaterial({ color: this.build.night ? 0x1d2a1c : 0x55603a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const water = new THREE.MeshPhysicalMaterial({ color: this.build.night ? 0x050a12 : 0x16384a, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     const geos = { park: [], water: [], plaza: [], rail: [] };
     for (const a of this.data.areas) {
       const shape = []; for (let i = 0; i < a.p.length; i += 2) shape.push(new THREE.Vector2(a.p[i], a.p[i + 1]));
@@ -282,15 +284,15 @@ export class OsmCity {
       if (e.lb === 0) {
         // one-way carriageway: UAE: yellow on the median side, white on the kerb side; Japan: white both
         const medianSide = -side; // median is opposite the travel kerb side
-        line(dubai ? Y : W, hw * medianSide, false, 0.15); line(W, -hw * medianSide, false, 0.15);
-        for (let k = 1; k < e.lf; k++) line(W, (e.w / 2 - k * e.laneW) * side, true, 0.13);
+        line(dubai ? Y : W, hw * medianSide, false, 0.21); line(W, -hw * medianSide, false, 0.21);
+        for (let k = 1; k < e.lf; k++) line(W, (e.w / 2 - k * e.laneW) * side, true, 0.17);
       } else {
         // two-way: Japan centre line yellow (major) or white; UAE double yellow
-        if (this.driveLeft) line(e.lf + e.lb >= 4 ? Y : W, 0, false, 0.15);
-        else { line(Y, 0.13, false, 0.12); line(Y, -0.13, false, 0.12); }
-        line(W, hw, false, 0.15); line(W, -hw, false, 0.15);
-        for (let k = 1; k < e.lf; k++) { line(W, (k * e.laneW + 0.3) * side, true, 0.13); }
-        for (let k = 1; k < e.lb; k++) { line(W, -(k * e.laneW + 0.3) * side, true, 0.13); }
+        if (this.driveLeft) line(e.lf + e.lb >= 4 ? Y : W, 0, false, 0.21);
+        else { line(Y, 0.15, false, 0.15); line(Y, -0.15, false, 0.15); }
+        line(W, hw, false, 0.21); line(W, -hw, false, 0.21);
+        for (let k = 1; k < e.lf; k++) { line(W, (k * e.laneW + 0.3) * side, true, 0.17); }
+        for (let k = 1; k < e.lb; k++) { line(W, -(k * e.laneW + 0.3) * side, true, 0.17); }
       }
       // kerbs along both edges (not across junction mouths)
       const swW = this.driveLeft ? (e.w > 9 ? 3.6 : e.w > 6 ? 2.2 : 0) : (e.w > 9 ? 5.0 : 3.2);
@@ -368,6 +370,7 @@ export class OsmCity {
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(R, 3));
     const nor = new Float32Array(R.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; rg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     const uv = []; for (let i = 0; i < R.length; i += 3) uv.push(R[i] / 7, R[i + 2] / 7); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    this.roadMat.polygonOffset = true; this.roadMat.polygonOffsetFactor = -2; this.roadMat.polygonOffsetUnits = -2;
     const road = new THREE.Mesh(rg, this.roadMat); road.receiveShadow = true; this.groundGroup.add(road);
     // fix winding: ensure faces point up
     const pa = rg.attributes.position.array;
@@ -739,8 +742,8 @@ export class OsmCity {
           const off = e.w / 2 + 0.75; const x = p.x - p.tz * off * sg, z = p.z + p.tx * off * sg;
           if (this.nearRoadCentre(x, z, e)) continue;
           const ry = Math.atan2(p.tz * sg, -p.tx * sg) ;
-          lampM.push(mat(x, z, Math.atan2(-(-p.tz * sg), -(p.tx * sg)))); this.poles.push({ x, z, r: 0.25 });
-          this.lampHeads.push(new THREE.Vector3(x + p.tz * sg * 2.2, 7.8, z - p.tx * sg * 2.2));
+          const lyaw = Math.atan2(-(-p.tz * sg), -(p.tx * sg)), M0 = mat(x, z, lyaw), pe = { x, z, r: 0.25 }, head = new THREE.Vector3(x + p.tz * sg * 2.2, 7.8, z - p.tx * sg * 2.2);
+          lampM.push(M0); this.poles.push(pe); this.lampHeads.push(head); (this._lampBr = this._lampBr || []).push({ pe, M0, head, yaw: lyaw });
           // street trees between lamps (palms on Dubai boulevards)
           if (big || r() < 0.35) { const s2 = Math.min(e.len - 6, s + step / 2), q = sampleAt(e.pts, e.cum, s2); const off2 = e.w / 2 + 1.6; const tx = q.x - q.tz * off2 * sg, tz = q.z + q.tx * off2 * sg; if (!this.nearRoadCentre(tx, tz, e)) (this.driveLeft ? treePts : palmPts).push([tx, tz]); }
         }
@@ -756,8 +759,8 @@ export class OsmCity {
         const p = sampleAt(e.pts, e.cum, s), tx = p.tx * into, tz = p.tz * into;
         const off = e.w / 2 + 0.6; const x = p.x - tz * off * side, z = p.z + tx * off * side;
         if (this.roadDist(x, z) < 0.2) continue;
-        this.poles.push({ x, z, r: 0.3 });
-        (this.signalHeads = this.signalHeads || []).push({ n, e, x, z, tx, tz, ax: tz * side, az: -tx * side, reach: Math.min(e.w / 2 + 0.6, this.driveLeft ? 3.4 : 4.5) });
+        const spe = { x, z, r: 0.3 }; this.poles.push(spe);
+        (this.signalHeads = this.signalHeads || []).push({ pe: spe, n, e, x, z, tx, tz, ax: tz * side, az: -tx * side, reach: Math.min(e.w / 2 + 0.6, this.driveLeft ? 3.4 : 4.5) });
       }
     }
     const lampSrc = A.models['city-street-lamp'], mastSrc = A.models['traffic-signal-mast'];
@@ -771,13 +774,68 @@ export class OsmCity {
       const lens = new THREE.PlaneGeometry(0.28, 0.6).rotateX(Math.PI / 2).translate(0, H + 0.015, 2.2);
       const metal = new THREE.MeshStandardMaterial({ color: tokyo ? 0x7c8084 : 0x9a9a96, metalness: 0.7, roughness: 0.45 });
       const k = this.build.night ? 6 : 1.4, lensM = new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k * 0.85, k * 0.7) });
-      chunked(this.root, g, metal, lampM, { cast: true }); chunked(this.root, lens, lensM, lampM, { cast: false, recv: false });
+      const ca = chunked(this.root, g, metal, lampM, { cast: true }), cb = chunked(this.root, lens, lensM, lampM, { cast: false, recv: false });
+      const deadLens = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.5, metalness: 0.3 }), I4 = new THREE.Matrix4();
+      for (const lb of this._lampBr) lb.pe.br = { kind: 'lamp', H, mass: 95, thr: 6.5, loss: 0.15, x: lb.pe.x, z: lb.pe.z, yaw: lb.yaw, head: lb.head, refs: [ca.refs.get(lb.M0), cb.refs.get(lb.M0)], parts: [{ geo: g, mat: metal, m: I4 }, { geo: lens, mat: deadLens, m: I4 }] };
     }
     this.buildTrees(treePts, palmPts);
     this.buildSignals();
+    this.buildMinorProps();
     this.buildGantries();
     if (this.driveLeft) this.buildPowerLines();
     this.buildPeds();
+  }
+  // ------------------------------------------------------------- breakable minor street furniture
+  // road-sign posts, bollards, litter bins and parking meters (instanced; each can be knocked over, see breakables.js)
+  buildMinorProps() {
+    const r = this.rng, tokyo = this.driveLeft, M4 = THREE.Matrix4, V3 = THREE.Vector3;
+    const occ = new Set(); for (const p of this.poles) occ.add(Math.round(p.x / 3) + ',' + Math.round(p.z / 3));
+    const lists = { pole: [], plateA: [], plateB: [], bol: [], bin: [], mpole: [], mhead: [] }, ents = [];
+    const C = (x, y, z, yaw) => new M4().compose(new V3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), yaw), new V3(1, 1, 1));
+    const add = (items, pe, spec) => { const refs = [], parts = []; for (const [name, m, geoMat] of items) { refs.push({ name, i: lists[name].length, m }); lists[name].push(m); parts.push({ name, m }); } ents.push({ pe, spec, refs, parts, x: pe.x, z: pe.z }); };
+    const SPEC = { sign: { H: 2.7, mass: 12, thr: 2.6, loss: 0.04, r: 0.07 }, bol: { H: 0.85, mass: 35, thr: 5.0, loss: 0.1, r: 0.11 }, bin: { H: 0.95, mass: 28, thr: 2.2, loss: 0.06, r: 0.3 }, meter: { H: 1.4, mass: 22, thr: 3.0, loss: 0.05, r: 0.09 } };
+    let total = 0;
+    for (const e of this.edges) {
+      if (e.len < 22 || /motorway|trunk_link|service/.test(e.t) || total > 520) continue;
+      const n = Math.floor(e.len / (tokyo ? 38 : 52));
+      for (let k = 0; k < n; k++) {
+        const s = 6 + r() * (e.len - 12), p = sampleAt(e.pts, e.cum, s), sg = r() < 0.5 ? 1 : -1, off = e.w / 2 + 0.4 + r() * 0.5;
+        const x = p.x - p.tz * off * sg, z = p.z + p.tx * off * sg;
+        if (this.nearRoadCentre(x, z, e) || this.roadDist(x, z) < 0.25) continue;
+        const key = Math.round(x / 3) + ',' + Math.round(z / 3); if (occ.has(key)) continue; occ.add(key);
+        const u = r(), yaw = Math.atan2(p.tz * sg, -p.tx * sg), pe = { x, z, r: 0.1 };
+        let kind;
+        if (u < 0.38) { kind = 'sign'; const items = [['pole', C(x, 0, z, yaw)], [r() < 0.5 ? 'plateA' : 'plateB', C(x, 0, z, yaw)]]; add(items, pe, SPEC.sign); }
+        else if (u < 0.62) { kind = 'bol'; pe.r = 0.11; add([['bol', C(x, 0, z, 0)]], pe, SPEC.bol); for (const d of [-0.9, 0.9]) { const bx = x + p.tx * d, bz = z + p.tz * d; if (this.roadDist(bx, bz) < 0.25) continue; const pb = { x: bx, z: bz, r: 0.11 }; add([['bol', C(bx, 0, bz, 0)]], pb, SPEC.bol); this.poles.push(pb); pb.br = null; ents[ents.length - 1].pe = pb; } }
+        else if (u < 0.78) { kind = 'bin'; pe.r = 0.3; add([['bin', C(x, 0, z, yaw)]], pe, SPEC.bin); }
+        else { kind = 'meter'; add([['mpole', C(x, 0, z, yaw)], ['mhead', C(x, 0, z, yaw)]], pe, SPEC.meter); }
+        pe.r = SPEC[kind].r; this.poles.push(pe); total++;
+      }
+    }
+    // geometry + materials
+    const steel = new THREE.MeshStandardMaterial({ color: 0xa3a8ac, metalness: 0.7, roughness: 0.4 });
+    const plate = (draw) => new THREE.MeshStandardMaterial({ map: this.signTex(128, 128, draw), roughness: 0.4, metalness: 0.2, side: THREE.DoubleSide });
+    const ring = (x, w, c) => { x.fillStyle = '#fff'; x.beginPath(); x.arc(w / 2, w / 2, w / 2 - 2, 0, 7); x.fill(); x.strokeStyle = c; x.lineWidth = 14; x.beginPath(); x.arc(w / 2, w / 2, w / 2 - 12, 0, 7); x.stroke(); };
+    const matA = plate((x, w) => { if (tokyo) { x.fillStyle = '#1b4fa0'; x.beginPath(); x.arc(w / 2, w / 2, w / 2 - 2, 0, 7); x.fill(); x.strokeStyle = '#d6232c'; x.lineWidth = 12; x.beginPath(); x.arc(w / 2, w / 2, w / 2 - 12, 0, 7); x.stroke(); x.beginPath(); x.moveTo(24, 104); x.lineTo(104, 24); x.stroke(); } else { ring(x, w, '#d6232c'); x.fillStyle = '#111'; x.font = 'bold 56px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('60', w / 2, w / 2 + 3); } });
+    const matB = plate((x, w) => { if (tokyo) { ring(x, w, '#d6232c'); x.fillStyle = '#111'; x.font = 'bold 52px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('30', w / 2, w / 2 + 3); } else { x.fillStyle = '#1b4fa0'; x.beginPath(); x.arc(w / 2, w / 2, w / 2 - 2, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 74px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P', w / 2, w / 2 + 4); } });
+    const bolMat = new THREE.MeshStandardMaterial({ color: tokyo ? 0xd8dadc : 0xe2c21a, metalness: 0.3, roughness: 0.5 }), binMat = new THREE.MeshStandardMaterial({ color: tokyo ? 0x35618f : 0x2f5d3a, roughness: 0.65, metalness: 0.15 });
+    const meterMat = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.5, metalness: 0.5 });
+    const G = {
+      pole: [new THREE.CylinderGeometry(0.04, 0.045, 2.7, 6).translate(0, 1.35, 0), steel], plateA: [new THREE.CircleGeometry(0.3, 20).translate(0, 2.4, 0.06), matA], plateB: [new THREE.CircleGeometry(0.3, 20).translate(0, 2.4, 0.06), matB],
+      bol: [new THREE.CylinderGeometry(0.075, 0.08, 0.85, 10).translate(0, 0.425, 0), bolMat],
+      bin: [tokyo ? new THREE.BoxGeometry(0.5, 0.9, 0.4).translate(0, 0.45, 0) : new THREE.CylinderGeometry(0.3, 0.26, 0.95, 12).translate(0, 0.475, 0), binMat],
+      mpole: [new THREE.CylinderGeometry(0.035, 0.04, 1.15, 6).translate(0, 0.575, 0), steel], mhead: [new THREE.BoxGeometry(0.17, 0.3, 0.13).translate(0, 1.3, 0), meterMat],
+    };
+    const IM = {};
+    for (const k of Object.keys(lists)) { const L = lists[k]; if (!L.length) continue; const im = new THREE.InstancedMesh(G[k][0], G[k][1], L.length); L.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = k !== 'plateA' && k !== 'plateB'; im.receiveShadow = false; im.computeBoundingSphere(); this.root.add(im); IM[k] = im; }
+    for (const en of ents) {
+      const br = { kind: en.spec === SPEC.sign ? 'sign' : en.spec === SPEC.bol ? 'bol' : en.spec === SPEC.bin ? 'bin' : 'meter', H: en.spec.H, mass: en.spec.mass, thr: en.spec.thr, loss: en.spec.loss, x: en.x, z: en.z, yaw: 0, head: null,
+        refs: en.refs.map((q) => ({ im: IM[q.name], i: q.i, m: q.m })), parts: en.parts.map((q) => ({ geo: G[q.name][0], mat: G[q.name][1], m: new M4().copy(q.m).setPosition(0, 0, 0) })) };
+      // the instance matrices carry the yaw; keep it in the root and use identity part matrices
+      const q = new THREE.Quaternion(), pos = new V3(), sc = new V3(); en.parts[0].m.decompose(pos, q, sc); br.yaw = new THREE.Euler().setFromQuaternion(q, 'YXZ').y; br.parts.forEach((pp) => { pp.m = new M4(); });
+      en.pe.br = br;
+    }
+    this._minorCount = ents.length;
   }
   // ------------------------------------------------------------- traffic signals with live phases
   // Japan: horizontal heads (green-amber-red, red nearest the centre line) on a kerb pole with an arm;
@@ -790,29 +848,40 @@ export class OsmCity {
     const C = (x, y, z, yaw, sx = 1, sy = 1, sz = 1, roll = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, roll, 'YXZ')), new THREE.Vector3(sx, sy, sz));
     for (const h of H) {
       const yaw = Math.atan2(-h.tx, -h.tz); // head faces approaching traffic
-      poleM.push(C(h.x, 0, h.z, 0));
-      const armYaw = Math.atan2(h.ax, h.az);
+      h.ip = poleM.length; poleM.push(C(h.x, 0, h.z, 0)); h.ihs = []; h.ils = [];
+      const armYaw = Math.atan2(h.ax, h.az); h.ia = armM.length;
       armM.push(new THREE.Matrix4().compose(new THREE.Vector3(h.x + h.ax * h.reach / 2, 5.6, h.z + h.az * h.reach / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, armYaw, 0, 'YXZ')), new THREE.Vector3(1, h.reach, 1)));
       const hx = h.x + h.ax * h.reach, hz = h.z + h.az * h.reach, lx = Math.cos(yaw), lz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
       const heads = tokyo ? [[hx, 5.25, hz, true]] : [[hx, 5.0, hz, false], [h.x + fx * 0.25, 3.2, h.z + fz * 0.25, false]];
       for (const [x, y, z, horiz] of heads) {
-        headM.push(C(x, y, z, yaw, horiz ? 1.3 : 0.42, horiz ? 0.42 : 1.3, 0.32));
+        h.ihs.push(headM.length); headM.push(C(x, y, z, yaw, horiz ? 1.3 : 0.42, horiz ? 0.42 : 1.3, 0.32));
         const dirToCentre = Math.sign(h.ax * lx + h.az * lz) || 1;
         for (let c = 0; c < 3; c++) {
           const o = (1 - c) * 0.4; // red 0.4, amber 0, green -0.4
           const px = horiz ? x + lx * o * dirToCentre + fx * 0.17 : x + fx * 0.17, py = horiz ? y : y + o, pz = horiz ? z + lz * o * dirToCentre + fz * 0.17 : z + fz * 0.17;
-          lamp[c].push(C(px, py, pz, yaw));
+          h.ils.push([c, lamp[c].length]); lamp[c].push(C(px, py, pz, yaw));
         }
         this.sigLamps.push(h);
       }
     }
     const dark = new THREE.MeshStandardMaterial({ color: tokyo ? 0x8a8c8e : 0x2a2c2e, roughness: 0.5, metalness: 0.6 });
     const add = (g, M, mat) => { const im = new THREE.InstancedMesh(g, mat, M.length); M.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = true; this.root.add(im); return im; };
-    add(new THREE.CylinderGeometry(0.1, 0.13, 5.8, 10).translate(0, 2.9, 0), poleM, dark);
-    add(new THREE.CylinderGeometry(0.07, 0.07, 1, 8), armM, dark);
-    add(new THREE.BoxGeometry(1, 1, 1), headM, new THREE.MeshStandardMaterial({ color: tokyo ? 0x9a9c9e : 0x1a1a1c, roughness: 0.5, metalness: 0.4 }));
+    const poleG = new THREE.CylinderGeometry(0.1, 0.13, 5.8, 10).translate(0, 2.9, 0), armG = new THREE.CylinderGeometry(0.07, 0.07, 1, 8), headG = new THREE.BoxGeometry(1, 1, 1);
+    const headMat = new THREE.MeshStandardMaterial({ color: tokyo ? 0x9a9c9e : 0x1a1a1c, roughness: 0.5, metalness: 0.4 });
+    const pIM = add(poleG, poleM, dark), aIM = add(armG, armM, dark), hIM = add(headG, headM, headMat);
     const lg = new THREE.CircleGeometry(0.14, 14);
     this.lampMeshes = lamp.map((M) => { const im = add(lg, M, new THREE.MeshBasicMaterial({ color: 0xffffff })); im.castShadow = false; for (let i = 0; i < M.length; i++) im.setColorAt(i, new THREE.Color(0.05, 0.05, 0.05)); return im; });
+    // breakable: every signal pole (pole + arm + heads) can be knocked over
+    for (const h of H) {
+      if (!h.pe) continue;
+      const yaw0 = Math.atan2(h.ax, h.az), loc = new THREE.Matrix4().makeRotationY(-yaw0).multiply(new THREE.Matrix4().makeTranslation(-h.x, 0, -h.z));
+      const L = (M) => loc.clone().multiply(M);
+      const refs = [{ im: pIM, i: h.ip, m: poleM[h.ip] }, { im: aIM, i: h.ia, m: armM[h.ia] }];
+      const parts = [{ geo: poleG, mat: dark, m: L(poleM[h.ip]) }, { geo: armG, mat: dark, m: L(armM[h.ia]) }];
+      for (const i of h.ihs) { refs.push({ im: hIM, i, m: headM[i] }); parts.push({ geo: headG, mat: headMat, m: L(headM[i]) }); }
+      for (const [c, i] of h.ils) refs.push({ im: this.lampMeshes[c], i, m: lamp[c][i] });
+      h.pe.br = { kind: 'signal', H: 5.8, mass: 150, thr: 8.5, loss: 0.24, x: h.x, z: h.z, yaw: yaw0, head: null, refs, parts };
+    }
     this._sigT = 0;
   }
   updateSignals() {
@@ -1222,9 +1291,9 @@ function poly(x, p, Tx, Tz) { x.beginPath(); for (let i = 0; i < p.length; i += 
 function chunked(root, geo, mat, M, { cast = true, recv = true, cell = 160 } = {}) {
   const buckets = new Map(), v = new THREE.Vector3();
   for (const m of M) { v.setFromMatrixPosition(m); const k = Math.floor(v.x / cell) + ',' + Math.floor(v.z / cell); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(m); }
-  const out = [];
-  for (const list of buckets.values()) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = cast; im.receiveShadow = recv; im.computeBoundingSphere(); root.add(im); out.push(im); }
-  return out;
+  const out = [], refs = new Map();
+  for (const list of buckets.values()) { const im = new THREE.InstancedMesh(geo, mat, list.length); list.forEach((m, i) => { im.setMatrixAt(i, m); refs.set(m, { im, i, m }); }); im.castShadow = cast; im.receiveShadow = recv; im.computeBoundingSphere(); root.add(im); out.push(im); }
+  out.refs = refs; return out;
 }
 function hull2(P) { // monotone chain convex hull of [x,z] points
   const p = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;

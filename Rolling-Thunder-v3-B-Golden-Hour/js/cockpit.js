@@ -1,4 +1,4 @@
-// Rolling Thunder v3: driver cockpit detail layer for the player car.
+// Busted! v3: driver cockpit detail layer for the player car.
 // Live digital/analogue dash display, centre nav screen, render-to-texture mirrors,
 // gloved hands + arms on the yoke, paddles, ambient LED trim, windscreen mask for
 // rain/dirt post effect, head bob and g-force lean.

@@ -145,3 +145,13 @@ body:not(.nitro) .nitroHelp { display: none; }
 #title .mapcredit { position: absolute; left: 6vw; bottom: 14px; font-size: 11px; color: rgba(255,255,255,0.55); letter-spacing: 0.02em; }
 #title .mapcredit a { color: rgba(255,255,255,0.75); }
 #title .mapcredit b { color: #fff; }
+
+/* BUSTED! logo: chrome heavy italic wordmark, exclamation mark flashes like a police beacon, light bar underneath */
+.logo.busted { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; line-height: 0.82; padding-bottom: 0.16em; transform: rotate(-2deg); }
+.logo.busted .l1 { display: inline-block; font-size: 1.32em; letter-spacing: -0.035em; padding-right: 0.03em; background: linear-gradient(180deg, #ffffff 0%, #e9eef6 34%, #7f8ba0 50%, #f6f9fd 60%, #aeb9c9 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-stroke: 0.02em rgba(8,10,18,0.55); filter: drop-shadow(0 0.04em 0 rgba(0,0,0,0.75)) drop-shadow(0 0 0.5em rgba(255,255,255,0.12)); }
+.logo.busted .bang { display: inline-block; font-size: 1.52em; margin-left: -0.02em; transform: skewX(-8deg) translateY(0.02em); color: #ff2a3a; -webkit-text-fill-color: currentColor; animation: bustedBeacon 0.9s steps(1) infinite; }
+.logo.busted .lightbar { position: absolute; left: 0.02em; right: 0.02em; bottom: 0; height: 0.085em; border-radius: 0.05em; background: linear-gradient(90deg, #ff2a3a 0%, #ff2a3a 46%, #fff 49%, #fff 51%, #2a6bff 54%, #2a6bff 100%); box-shadow: 0 0 0.35em rgba(255,42,58,0.55), 0 0 0.35em rgba(42,107,255,0.55); animation: bustedBar 0.9s steps(1) infinite; }
+@keyframes bustedBeacon { 0%, 48% { color: #ff2a3a; text-shadow: 0 0 0.25em #ff2a3a, 0 0 0.7em rgba(255,42,58,0.65); } 50%, 98% { color: #3a78ff; text-shadow: 0 0 0.25em #3a78ff, 0 0 0.7em rgba(58,120,255,0.65); } }
+@keyframes bustedBar { 0%, 48% { filter: brightness(1.25) saturate(1.1); } 50%, 98% { filter: brightness(0.8); } }
+@media (prefers-reduced-motion: reduce) { .logo.busted .bang, .logo.busted .lightbar { animation: none; } }
+#title .logo.busted { justify-content: flex-start; }

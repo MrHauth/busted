@@ -1,4 +1,4 @@
-# Rolling Thunder — Credits & Licences
+# Busted! — Credits & Licences
 
 Every third-party asset in this build is free for commercial use. Attribution is **required** for the
 OpenStreetMap data (ODbL) and the Khronos Car Concept model (CC BY 4.0); both are credited in-game too.
@@ -43,3 +43,24 @@ Source: https://tevy.dev. Each `.glb` carries `"copyright": "CC0 1.0, https://te
 - Building facades, lit windows, neon and shop signs, road markings, minimap, HUD and logo: procedural (canvas/shader)
 - All audio (engine, sirens, tyres, wind, impacts, nitro): synthesised live with the Web Audio API. No samples.
 - Game code (physics, traffic and police AI, camera, effects, UI): original.
+
+## Sound (CP5)
+All audio in `assets/audio/` is CC0 / public domain or generated for this game. No attribution is required for any of it; it is
+credited here because it is the right thing to do.
+
+| File(s) | What | Source / licence |
+|---|---|---|
+| `eng_v8_*.wav`, `eng_v6_*.wav`, `siren_*.wav` | Layered engine RPM loops (on-throttle / off-throttle, V8 and V6), police wail / yelp / hi-lo sirens | Rendered for this game by `tools/render_audio.py` (numpy additive/physical-model synthesis), CC0 |
+| `amb_tokyo.wav` | Shibuya street ambience (crossing, traffic, crowd) | "Crossroads in Japan", BigSoundBank.com (LaSonotheque), CC0 |
+| `amb_rain.wav` | Rain bed (Tokyo build) | "AMB Rain Loop 1", Kresiek The Furry, OpenGameArt.org, CC0 |
+| `amb_dubai.wav` | Desert / city air bed (Dubai build) | "Wind", BigSoundBank.com, CC0 |
+| `amb_crowd.wav` | Distant promenade crowd (Dubai build) | "Pedestrian Place", BigSoundBank.com, CC0 |
+| `wind.wav` | Wind rush at speed | "Strong Wind #1", BigSoundBank.com, CC0 |
+| `squeal.wav` | Tyre squeal (loop cut from a longer take) | "Tire squeal", BigSoundBank.com (Joseph Sardin), CC0 |
+| `door_open.mp3`, `door_close.mp3` | Car door open / close | "Car_door_SFX", looneybits, OpenGameArt.org, CC0 |
+| `clang1..7.mp3` | Metal clangs (poles, crashes) | "Metal clang sounds", OpenGameArt.org, CC0 |
+| `bellpole.mp3` | Metal pole hit | "Metal Pole/Low Bell Hit", OpenGameArt.org, CC0 |
+| `crash_snap.mp3` | Sharp snap / crack layer | "Crash Collision", qubodup, OpenGameArt.org, CC0 |
+
+Ambience and recordings were cropped, loop-crossfaded, filtered and loudness-matched. Crashes, pole impacts, glass and
+crunch are layered live from these samples plus filtered noise (see `js/audio.js`).

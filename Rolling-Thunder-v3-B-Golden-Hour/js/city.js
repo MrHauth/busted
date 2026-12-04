@@ -47,18 +47,19 @@ export class City {
     const asphalt = t.asphalt.clone(); asphalt.repeat.set(1, 1); asphalt.needsUpdate = true;
     this.roadMat = new THREE.MeshStandardMaterial({
       map: t.asphalt, normalMap: t.asphaltN, roughnessMap: t.asphaltR,
-      color: b.night ? 0x5a5a60 : 0x8a8580, roughness: 1.0, metalness: 0.0,
+      color: b.night ? 0x8c8c96 : 0x77736e, roughness: 1.0, metalness: 0.0,
       normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: b.night ? 0.45 : 0.6,
     });
-    injectWet(this.roadMat, this.reflUniforms, true);
-    this.markMat = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: b.night ? 0.35 : 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.8 });
-    this.yellowMat = new THREE.MeshStandardMaterial({ color: 0xd8a21c, roughness: b.night ? 0.35 : 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    injectWet(this.markMat, this.reflUniforms, false); injectWet(this.yellowMat, this.reflUniforms, false);
+    injectWet(this.roadMat, this.reflUniforms, true, 0.62);
+    // CP5: markings stay bright when wet (no wet darkening) and carry a little emissive so they read on phones at night
+    this.markMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xf2f0e8, emissiveIntensity: b.night ? 0.32 : 0.06, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, envMapIntensity: 0.8 });
+    this.yellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b000, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xe8a000, emissiveIntensity: b.night ? 0.32 : 0.06, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    injectWet(this.markMat, this.reflUniforms, false, 0.9); injectWet(this.yellowMat, this.reflUniforms, false, 0.9);
     this.sidewalkMat = new THREE.MeshStandardMaterial({
-      map: t.pavers, normalMap: t.paversN, roughnessMap: t.paversR, color: b.night ? 0x77777c : 0xb5aca2,
+      map: t.pavers, normalMap: t.paversN, roughnessMap: t.paversR, color: b.night ? 0x8e8e94 : 0xb5aca2,
       roughness: b.night ? 0.75 : 1.0, envMapIntensity: b.night ? 0.45 : 0.5,
     });
-    this.curbMat = new THREE.MeshStandardMaterial({ color: b.night ? 0x6a6a70 : 0xa8a49c, roughness: 0.8, map: A.roofTex });
+    this.curbMat = new THREE.MeshStandardMaterial({ color: b.night ? 0xb4b4bc : 0xc4c0b8, emissive: b.night ? 0x1a1a20 : 0x000000, roughness: 0.8, map: A.roofTex });
     this.facadeMats = A.facades.map((f) => new THREE.MeshStandardMaterial({
       map: f.map, emissiveMap: f.emissiveMap, emissive: 0xffffff, emissiveIntensity: b.windowEmissive,
       roughnessMap: f.orm, metalnessMap: f.orm, roughness: 1, metalness: 1, vertexColors: true,
@@ -69,6 +70,10 @@ export class City {
     this.facadeMats.forEach((m, i) => {
       const cols = A.facades[i].style === 'glass' ? 4 : 8, lit = b.night ? 0.5 : 0.14;
       m.onBeforeCompile = (sh) => {
+        // daytime/albedo variety: every window cell gets its own glass tone + per-floor-band shading so tall glass towers don't read as one grid
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          { vec2 c0 = floor(vMapUv * vec2(${cols}.0, 8.0)); float a1 = fract(sin(dot(c0, vec2(91.7, 17.3))) * 43758.5453); float a2 = fract(sin(floor(vMapUv.y * 8.0 / 3.0) * 7.7 + floor(vMapUv.x / 2.0) * 3.1) * 9137.7);
+            diffuseColor.rgb *= (0.84 + 0.3 * a1) * (0.88 + 0.2 * a2); } `);
         sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           { vec2 cell = floor(vEmissiveMapUv * vec2(${cols}.0, 8.0));
             float h1 = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
@@ -78,7 +83,7 @@ export class City {
             vec3 tint = h2 < 0.5 ? vec3(1.08, 0.9, 0.72) : (h2 < 0.82 ? vec3(0.95, 1.0, 1.05) : vec3(0.78, 0.92, 1.18));
             totalEmissiveRadiance *= on * (0.5 + 0.9 * h2) * tint; }`);
       };
-      m.customProgramCacheKey = () => 'fac' + cols + b.night;
+      m.customProgramCacheKey = () => 'fac2' + cols + b.night;
     });
     this.shopMat = new THREE.MeshStandardMaterial({
       map: A.storefront.map, emissiveMap: A.storefront.emissiveMap, emissive: 0xffffff, emissiveIntensity: b.storefrontEmissive,
@@ -449,10 +454,10 @@ export class City {
 
   buildLightPools() {
     const P = newArr();
-    const y = 0.03, s = 7.5;
+    const y = 0.03, s = 10;
     for (const h of this.lampHeads) quadT(P, [h.x - s, y, h.z - s], [h.x - s, y, h.z + s], [h.x + s, y, h.z + s], [h.x + s, y, h.z - s], [0, 1, 0], [0, 0], [0, 1], [1, 1], [1, 0], [1, 1, 1]);
-    const k = this.build.lampIntensity * (this.build.night ? 0.22 : 0.06);
-    const m = new THREE.Mesh(toGeo(P), new THREE.MeshBasicMaterial({ map: this.assets.glow, color: new THREE.Color(1.0 * k, 0.72 * k, 0.45 * k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    const k = this.build.lampIntensity * (this.build.night ? 0.34 : 0.06);
+    const m = new THREE.Mesh(toGeo(P), new THREE.MeshBasicMaterial({ map: this.assets.glow, color: new THREE.Color(1.0 * k, 0.72 * k, 0.45 * k), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
     m.renderOrder = 2;
     this.groundGroup.add(m);
   }
@@ -497,7 +502,7 @@ export function isOnRoad(x, z) {
 // --------------------------------------------------------------------------
 // Wet road shader injection (puddles, darkening, planar reflections)
 // --------------------------------------------------------------------------
-export function injectWet(mat, U, withRefl) {
+export function injectWet(mat, U, withRefl, dark = 0.5) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = 'varying vec3 vWPosRT;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWPosRT = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -511,7 +516,7 @@ float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=
       .replace('#include <map_fragment>', `#include <map_fragment>
   float puddleN = fbm(vWPosRT.xz * 0.09);
   float wetMask = uWet * (0.5 + 0.5 * smoothstep(0.48, 0.62, puddleN) * uPuddle);
-  diffuseColor.rgb *= mix(1.0, 0.42, wetMask);`)
+  diffuseColor.rgb *= mix(1.0, ${dark.toFixed(2)}, wetMask);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.09, smoothstep(0.55, 0.95, wetMask));
   roughnessFactor = mix(roughnessFactor, roughnessFactor*0.45, wetMask);`)
@@ -542,7 +547,7 @@ float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<4;i++){ s+=a*vnoise(p); p*=
   }
 ` : '') + '#include <opaque_fragment>');
   };
-  mat.customProgramCacheKey = () => 'wet' + (withRefl ? 1 : 0);
+  mat.customProgramCacheKey = () => 'wet' + (withRefl ? 1 : 0) + dark;
 }
 
 // --------------------------------------------------------------------------

@@ -195,7 +195,7 @@ export class Post {
     this.speed = new ShaderPass(SpeedShader);
     this.composer.addPass(this.speed);
     this.wind = new ShaderPass(WindscreenShader);
-    this.wind.uniforms.uRain.value = build.night ? 1.0 : 0.0; this.wind.uniforms.uDirt.value = build.night ? 0.35 : 0.8;
+    this.wind.uniforms.uRain.value = build.night ? 0.6 : 0.0; this.wind.uniforms.uDirt.value = build.night ? 0.35 : 0.8;
     this.wind.uniforms.uRes.value.set(size.x, size.y);
     this.composer.addPass(this.wind);
     this.composer.addPass(new OutputPass());

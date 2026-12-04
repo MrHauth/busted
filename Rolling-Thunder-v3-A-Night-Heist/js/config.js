@@ -1,14 +1,14 @@
-// Rolling Thunder v2 — build configuration. Both builds share all code; these
+// Busted! v2 — build configuration. Both builds share all code; these
 // settings change mood, rendering and handling.
 export const BUILDS = {
   A: {
     id: 'A', name: 'Night Heist', tagline: 'Rain-slick streets. Neon. No witnesses.',
     hdri: 'assets/hdri/night_shanghai_bund_2k.hdr', hdrClamp: 6,
-    envIntensity: 0.45, bgIntensity: 0.3, bgBlur: 0.0, bgRotation: 5.34, exposure: 1.0,
+    envIntensity: 0.45, bgIntensity: 0.3, bgBlur: 0.0, bgRotation: 5.34, exposure: 1.14,
     night: true,
     sun: { color: 0x8fa8ff, intensity: 0.35, dir: [-0.45, 0.8, -0.35] },
-    hemi: { sky: 0x3a4c7e, ground: 0x14121a, intensity: 0.55 },
-    fog: { color: 0x0d1322, density: 0.0028 },
+    hemi: { sky: 0x4a5c8e, ground: 0x24222c, intensity: 0.8 },
+    fog: { color: 0x10182a, density: 0.0019 },
     wet: 1.0, puddles: 0.75, osm: 'assets/osm/shibuya.json', locale: 'tokyo', district: 'Shibuya, Tokyo',
     windowsLit: 0.5, windowEmissive: 1.7, storefrontEmissive: 1.15,
     neon: 1.0, signIntensity: 4.2, lampIntensity: 1.3, lampHead: 9,
@@ -23,11 +23,11 @@ export const BUILDS = {
   B: {
     id: 'B', name: 'Golden Hour', tagline: 'Last light. Long shadows. Full send.',
     hdri: 'assets/hdri/sunset_sky_on_fire_2k.hdr', hdrClamp: 40,
-    envIntensity: 0.9, bgIntensity: 0.95, bgBlur: 0.0, bgRotation: 0.6, exposure: 0.95,
+    envIntensity: 0.9, bgIntensity: 0.95, bgBlur: 0.0, bgRotation: 0.6, exposure: 1.0,
     night: false,
     sun: { color: 0xffa860, intensity: 3.6, dir: [-0.32, 0.3, 0.9] },
     hemi: { sky: 0xffc89a, ground: 0x3a2a24, intensity: 0.45 },
-    fog: { color: 0xc98a62, density: 0.0016 },
+    fog: { color: 0xc98a62, density: 0.0011 },
     wet: 0.0, puddles: 0.0, osm: 'assets/osm/dubai.json', locale: 'dubai', district: 'Downtown Dubai',
     windowsLit: 0.16, windowEmissive: 0.9, storefrontEmissive: 1.0,
     neon: 0.4, signIntensity: 1.6, lampIntensity: 0.25, lampHead: 3,
@@ -73,5 +73,5 @@ export function getQuality() {
 export const QUALITY = {
   ultra: { pixelRatio: 2.0, shadowSize: 4096, msaa: 4, reflection: true, reflScale: 0.75, lampLights: 12, sirenLights: 6, traffic: 28, maxCops: 10, policeLod0: true, bloom: true, fxaa: false, smaa: true, gtao: true, lut: true, shafts: true, haze: true, rain: 1.4, particles: 1.4, aiCull: 260 },
   high:  { pixelRatio: 1.5, shadowSize: 2048, msaa: 4, reflection: true, reflScale: 0.5, lampLights: 8, sirenLights: 4, traffic: 22, maxCops: 8, policeLod0: true, bloom: true, fxaa: false, smaa: false, gtao: false, lut: true, shafts: true, haze: true, rain: 1.0, particles: 1.0, aiCull: 200 },
-  low:   { pixelRatio: 1.0, shadowSize: 1024, msaa: 0, reflection: false, reflScale: 0.35, lampLights: 3, sirenLights: 2, traffic: 12, maxCops: 5, policeLod0: false, bloom: true, fxaa: false, smaa: true, gtao: false, lut: true, shafts: false, haze: false, rain: 0.5, particles: 0.5, aiCull: 95, lowCar: true },
+  low:   { pixelRatio: 2.0, adaptive: true, shadowSize: 1024, msaa: 0, reflection: false, reflScale: 0.35, lampLights: 3, sirenLights: 2, traffic: 12, maxCops: 5, policeLod0: false, bloom: true, fxaa: false, smaa: true, gtao: false, lut: true, shafts: false, haze: false, rain: 0.5, particles: 0.5, aiCull: 95, lowCar: true },
 };

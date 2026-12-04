@@ -9,6 +9,7 @@ import { TrafficDriver, PoliceDriver } from './ai.js';
 import { Particles, Skids, Rain } from './fx.js';
 import { Post } from './post.js';
 import { AudioFX } from './audio.js';
+import { Breakables } from './breakables.js';
 import { Cockpit } from './cockpit.js';
 import { Walker } from './walker.js';
 import { HUD } from './hud.js';
@@ -38,7 +39,7 @@ class Game {
     document.body.classList.add('build-' + this.buildId.toLowerCase());
     this.initRenderer();
     this.hud = new HUD(this.build);
-    this.audio = new AudioFX();
+    this.audio = new AudioFX(this.buildId, this.build.wet > 0);
     this.bindInput();
     this.bindUI();
     this.load();
@@ -47,7 +48,7 @@ class Game {
   // ------------------------------------------------------------------ setup
   initRenderer() {
     const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__RT_TEST });
-    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.Q.pixelRatio));
+    this.dprCap = Math.min(window.devicePixelRatio || 1, this.Q.pixelRatio); this.dprNow = this.qName === 'low' ? Math.min(this.dprCap, 1.5) : this.dprCap; r.setPixelRatio(this.dprNow);
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = this.build.exposure;
@@ -146,6 +147,7 @@ class Game {
 
     this.city = new OsmCity(s, A, b, this.Q, A.osm);
     this.hud.setBuildings(this.city);
+    this.breakables = new Breakables(this);
     this.safePos = this.city.safePos; this.bankPos = this.city.bankFront;
 
     // pooled street lights
@@ -189,6 +191,9 @@ class Game {
       this.city.reflUniforms.uReflOn.value = 1;
     }
 
+    // safety net: if any injected shader (wet roads / facade window hash) fails to compile on a phone GPU, fall back to the plain PBR
+    // material for the whole city instead of silently dropping roads (everything would render as bare ground)
+    this.renderer.debug.onShaderError = (gl, program, vs, fs) => { console.warn('shader error, falling back to plain city materials'); this._shaderFail = true; };
     this.post = new Post(this.renderer, s, this.camera, b, this.Q);
     this.cockpit = new Cockpit(this);
 
@@ -331,6 +336,7 @@ class Game {
   }
 
   resetRun(initial) {
+    if (this.breakables) this.breakables.reset();
     if (this.walker) this.scene.remove(this.walker.root);
     this.onFoot = false; this.lookToggle = false; this.hazards = false; this.nitroBurst = 0;
     for (const c of [...this.traffic, ...this.police, ...this.loose]) this.removeCar(c);
@@ -417,11 +423,12 @@ class Game {
     const touchable = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
     if (touchable) document.body.classList.add('touch');
     if (!this.build.handling.nitro) $('tNitro').style.display = 'none';
-    const hold = (id, key) => {
-      const el = $(id); if (!el) return;
-      const on = (e) => { e.preventDefault(); this.touch[key] = 1; el.classList.add('down'); this.audio.init(); };
-      const off = (e) => { e.preventDefault(); this.touch[key] = 0; el.classList.remove('down'); };
-      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('pointerleave', off);
+    const hold = (id, key) => { // one active pointer per pad; capture so sliding off the pad doesn't stick or double-fire
+      const el = $(id); if (!el) return; let pid = null;
+      const on = (e) => { e.preventDefault(); if (pid !== null) return; pid = e.pointerId; try { el.setPointerCapture(pid); } catch (_) {} this.touch[key] = 1; el.classList.add('down'); this.audio.init(); };
+      const off = (e) => { if (e.pointerId !== pid) return; e.preventDefault(); pid = null; this.touch[key] = 0; el.classList.remove('down'); };
+      el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
     };
     hold('tLeft', 'left'); hold('tRight', 'right'); hold('tGas', 'throttle'); hold('tBrake', 'brake');
     if (this.build.handling.nitro) document.body.classList.add('nitro');
@@ -488,18 +495,25 @@ class Game {
     this.walker.place(p.x + lx * (p.halfW + 0.7), p.z + lz * (p.halfW + 0.7), p.h);
     this.scene.add(this.walker.root); this.onFoot = true; this._camBefore = this.camMode; this.camMode = 'chase'; this.camPos = null;
     p.input = { throttle: 0, brake: 0, steer: 0, handbrake: 1, nitro: 0 }; p.setBrakeLights(false);
-    this.hud.popup('ON FOOT · find a ride'); this.audio.blip(330, 0.08);
+    this.hud.popup('ON FOOT · find a ride'); this.audio.door(true); this.audio.door(false, 0.85);
   }
   getIn() {
     const c = this.walkCandidate(false); if (!c) return;
     this.scene.remove(this.walker.root); this.onFoot = false; this.camPos = null; this.camMode = this._camBefore || 'chase';
-    if (c !== this.player) this.tryCarjack(c, true); else this.audio.blip(520, 0.08);
+    if (c !== this.player) this.tryCarjack(c, true); else { this.audio.door(true); this.audio.door(false, 0.6); }
   }
   stealClosest() { if (this.onFoot) { const c = this.walkCandidate(true); if (c) { this.scene.remove(this.walker.root); this.onFoot = false; this.camPos = null; this.camMode = this._camBefore || 'chase'; this.tryCarjack(c, true); } } else this.tryCarjack(); }
   pushOutWalker() {
     const w = this.walker, r = 0.35; this.city.query(w.x, w.z, 3, this._q);
     for (const b of this._q) { if (b.poly) { const c = circlePoly(w.x, w.z, r, b.poly); if (c) { w.x += c.nx * c.pen; w.z += c.nz * c.pen; } continue; } const cx = clamp(w.x, b.minx, b.maxx), cz = clamp(w.z, b.minz, b.maxz); const dx = w.x - cx, dz = w.z - cz, d = Math.hypot(dx, dz); if (d < r) { if (d > 1e-4) { w.x = cx + dx / d * r; w.z = cz + dz / d * r; } else w.x = b.maxx + r; } }
     for (const c of this.allCars()) { const dx = w.x - c.x, dz = w.z - c.z, d = Math.hypot(dx, dz), R = c.halfW + 0.45; if (d < R && d > 1e-4) { w.x = c.x + dx / d * R; w.z = c.z + dz / d * R; } }
+  }
+  audioState(p) {
+    const f = this.focus(), hasSir = this.stars > 0 && this.state === 'play';
+    const me = this.onFoot ? { x: f.x, z: f.z, h: f.h || 0, vx: 0, vz: 0 } : { x: p.x, z: p.z, h: p.h, vx: p.vx, vz: p.vz };
+    const pick = (arr, max, pr) => { const o = []; for (const c of arr) { if (c.disabled && pr) continue; const d = Math.hypot(c.x - me.x, c.z - me.z); if (d < (pr ? 300 : 90)) o.push([d, c]); } o.sort((a, b) => a[0] - b[0]); return o.slice(0, max).map(([, c]) => ({ x: c.x, z: c.z, vx: c.vx, vz: c.vz, speed: c.speed, pitch: 0.92 + ((c.id || 0) % 7) * 0.025 })); };
+    const slip = Math.max(Math.abs(p.vL || 0) / 7, p.input.brake > 0.6 && p.speed > 22 ? 0.45 : 0, p.input.handbrake && p.speed > 6 ? 0.85 : 0, p.input.throttle > 0.9 && p.speed > 0.5 && p.speed < 7 ? 0.3 : 0);
+    return { speed: p.speed, throttle: this.onFoot ? 0 : p.input.throttle, brake: p.input.brake, slip: this.onFoot ? 0 : slip, nitro: p.nitroOn, cockpit: this.camMode === 'cockpit' && !this.onFoot, onFoot: this.onFoot, silent: this.onFoot, L: me, sirens: hasSir ? pick(this.police, 4, true) : [], traffic: pick(this.traffic, 3, false) };
   }
   toggleCam() { if (this.onFoot) return; this.camMode = this.camMode === 'chase' ? 'cockpit' : 'chase'; this.camPos = null; }
   readInput() {
@@ -511,7 +525,7 @@ class Game {
     else {
       inp.throttle = up ? 1 : 0; inp.brake = dn ? 1 : 0; inp.steer = (lf ? 1 : 0) - (rt ? 1 : 0);
       // brake + steer at speed = handbrake drift (touch-friendly); Space also works
-      const autoDrift = t.brake && (t.left || t.right) && this.player.speed > 12;
+      const autoDrift = t.brake && (t.left || t.right) && this.player.speed > 24;
       inp.handbrake = k.has('Space') || t.hb || autoDrift ? 1 : 0;
       if (autoDrift) inp.brake = 0.25;
       inp.nitro = (k.has('ShiftLeft') || k.has('ShiftRight') || t.nitro || this.nitroBurst > 0) && this.build.handling.nitro && this.nitro > 0.02 ? 1 : 0;
@@ -542,7 +556,7 @@ class Game {
     this.stats.jacked++;
     if (!this.seen && this.stars > 0) { this.stars--; this.evade = 0; this.hud.popup('NEW RIDE · <b>HEAT DOWN</b>', 'good'); }
     else this.hud.popup(`CARJACKED · <b>${CAR_TYPES[c.typeKey].name.toUpperCase()}</b>`);
-    this.audio.blip(520, 0.1);
+    this.audio.jack();
   }
 
   // --------------------------------------------------------------- physics
@@ -574,7 +588,12 @@ class Game {
       }
       for (const pl of this.city.queryPoles(px, pz)) {
         const dx = px - pl.x, dz = pz - pl.z, rr = r + pl.r, d2 = dx * dx + dz * dz;
-        if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2); hit(dx / d, dz / d, rr - d, pl.x, pl.z); }
+        if (d2 < rr * rr && d2 > 1e-8) {
+          const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+          if (pl.fb) { this.breakables.pushFallen(pl, car, nx, nz, rr - d); px = car.x + fx * off; pz = car.z + fz * off; continue; } // lying pole: gets shoved
+          if (pl.br && this.breakables) { const res = this.breakables.hit(pl, car, nx, nz, -(car.vx * nx + car.vz * nz)); if (res) { if (res.imp > maxImp) { maxImp = res.imp; cx = pl.x; cz = pl.z; } continue; } }
+          hit(nx, nz, rr - d, pl.x, pl.z);
+        }
       }
     }
     const [bx0, bz0, bx1, bz1] = this.city.bounds;
@@ -619,6 +638,7 @@ class Game {
       const h = this.resolveWorld(c);
       if (h && h.imp > 3) this.onImpact(c, null, h.imp, h.x, h.z);
     }
+    if (this.breakables) this.breakables.update(dt);
     const all = this.allCars();
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const a = all[i], b = all[j];
@@ -650,6 +670,7 @@ class Game {
       }
       if (imp > 6) for (let i = 0; i < 5; i++) { const c = this.build.smokeColor; this.smoke.spawn(x + (Math.random() - 0.5), 0.6, z + (Math.random() - 0.5), (Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2, 1.4, 1.2, 4.5, c[0], c[1], c[2], 0.35, -0.3, 1.2); }
     }
+    if (!involvesPlayer && imp > 5 && this.state === 'play' && Math.hypot(x - p.x, z - p.z) < 45) this.audio.crash(imp * 0.55);
     if (involvesPlayer && this.state === 'play') {
       const other = a === p ? b : a;
       if (imp > 3) { this.shake = Math.min(1.2, this.shake + imp * 0.06); this.audio.crash(imp); this.stats.crashes++; }
@@ -872,7 +893,7 @@ class Game {
       this.orbit = (this.orbit || 0.6) + dt * 0.12;
       const a = this.orbit;
       cam.position.set(p.x + Math.sin(a) * 7.5, 1.5 + Math.sin(a * 0.7) * 0.25, p.z + Math.cos(a) * 7.5);
-      cam.lookAt(p.x, 0.75, p.z + 0.3); cam.fov = 45; cam.near = 0.1; cam.updateProjectionMatrix();
+      cam.lookAt(p.x, 0.75, p.z + 0.3); cam.fov = 45; cam.near = 0.3; cam.updateProjectionMatrix();
       return;
     }
     const shake = this.shake; this.shake = Math.max(0, this.shake - dt * 2.2);
@@ -883,10 +904,11 @@ class Game {
       const q = new THREE.Quaternion(); p.body.getWorldQuaternion(q);
       cam.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.07 + this.cockpit.camRot.x - 0.03, Math.PI + clamp(-p.yawRate * 0.06, -0.12, 0.12), this.cockpit.camRot.z, 'YXZ')));
       if (shake > 0) { cam.position.x += (Math.random() - 0.5) * shake * 0.06; cam.position.y += (Math.random() - 0.5) * shake * 0.06; }
-      cam.fov = damp(cam.fov, 70 + speedN * 10 + (p.nitroOn ? 6 : 0), 4, dt); cam.near = 0.04;
+      cam.fov = damp(cam.fov, 70 + speedN * 10 + (p.nitroOn ? 6 : 0), 4, dt); cam.near = 0.1;
       cam.updateProjectionMatrix();
       return;
     }
+    if (cam.near !== 0.35) { cam.near = 0.35; cam.updateProjectionMatrix(); } // chase/walk: big near plane = ~4x depth precision at range
     let fx = Math.sin(p.h), fz = Math.cos(p.h);
     const lb = this.state === 'play' && (this.keys.has('KeyQ') || this.touch.lookback || this.lookToggle || window.__rt.lookBack);
     if (lb !== this._lb) { this._lb = lb; snap = true; }
@@ -930,7 +952,7 @@ class Game {
     x.fillStyle = 'rgba(4,8,14,0.92)'; roundRect(x, 4, 4, W - 8, H - 8, 26); x.fill();
     const kmh = Math.round(p.speed * 3.6), f = clamp(p.speed / (p.spec.top * 1.25), 0, 1);
     // rpm bar
-    const rpm = this.audio.rpm || clamp(f * 1.4 % 1, 0.2, 1);
+    const rpm = this.audio.engReady ? clamp((this.audio.rpm - 700) / 6200, 0.05, 1) : clamp(f * 1.4 % 1, 0.2, 1);
     for (let i = 0; i < 24; i++) { const on = i / 24 < rpm; x.fillStyle = on ? (i > 19 ? '#ff3344' : i > 15 ? '#ffb020' : '#35e0ff') : 'rgba(255,255,255,0.08)'; x.fillRect(30 + i * 19, 22, 14, 18); }
     x.fillStyle = '#fff'; x.font = 'bold 96px "Arial Narrow", Arial'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
     x.fillText(String(kmh), W / 2 - 30, 150);
@@ -952,6 +974,13 @@ class Game {
     let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     if (window.__rt.fixedDt) dt = window.__rt.fixedDt;
     this.fps = this.fps ? lerp(this.fps, 1 / Math.max(dt, 1e-3), 0.05) : 60;
+    if (this.Q.adaptive && this.state === 'play' && !window.__rt.fixedDt && !document.hidden) { // phones: keep the image sharp (up to 2x DPR) but back off if the GPU can't hold ~45 fps
+      this._ad = (this._ad || 0) + 1; this._adT = (this._adT || 0) + (now - (this._adL || now)); this._adL = now;
+      if (this._ad >= 90) { const avg = this._adT / this._ad; this._ad = 0; this._adT = 0;
+        const next = avg > 24 ? Math.max(1.0, this.dprNow - 0.25) : avg < 15.5 ? Math.min(this.dprCap, this.dprNow + 0.25) : this.dprNow;
+        if (next !== this.dprNow) { this.dprNow = next; this.renderer.setPixelRatio(next); if (this.post) this.post.composer.setPixelRatio(next); this.onResize(); } }
+    } else this._adL = now;
+    if (this._shaderFail && this.city) { this._shaderFail = false; const C = this.city; for (const m of [C.roadMat, C.markMat, C.yellowMat, ...(C.facadeMats || [])]) { if (m) { m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'plain'; m.needsUpdate = true; } } }
     if (this.state === 'paused') { this.render(0); return; }
     this.slowmo = damp(this.slowmo, 1, 2.5, dt);
     const sdt = dt * this.slowmo;
@@ -970,9 +999,8 @@ class Game {
     if (this.state === 'play') {
       this.hud.update(this);
       this.clusterT -= dt; if (this.camMode === 'cockpit' && this.clusterT <= 0) { this.clusterT = 1 / 15; this.drawCluster(); }
-      const sirenNear = this.police.filter((c) => !c.disabled).reduce((m, c) => Math.max(m, 1 - Math.hypot(c.x - p.x, c.z - p.z) / 120), 0);
-      this.audio.update(dt, { speed: p.speed, throttle: p.input.throttle, heavy: this.buildId === 'A', siren: Math.max(0, sirenNear) * (this.stars ? 1 : 0), skid: p.drifting || (p.input.handbrake && p.speed > 6) ? 1 : 0, nitro: p.nitroOn });
-    } else if (this.audio.ready) this.audio.update(dt, { speed: 0, throttle: 0, heavy: true, siren: 0, skid: 0, nitro: false });
+      this.audio.update(dt, this.audioState(p));
+    } else if (this.audio.ready) { const cp = this.camera.position; this.audio.update(dt, { speed: 0, throttle: 0, silent: true, L: { x: cp.x, z: cp.z, h: 0, vx: 0, vz: 0 } }); }
     { // distance cull AI cars (each is 25-45 draw calls); police keep a longer range so pursuers stay visible
       const cp = this.camera.position, far = this.Q.aiCull || 200;
       for (const c of this.traffic) if (c.body) c.body.visible = Math.hypot(c.x - cp.x, c.z - cp.z) < far;

@@ -298,7 +298,14 @@ export class Car {
     const fx = Math.sin(this.h), fz = Math.cos(this.h), lx = Math.cos(this.h), lz = -Math.sin(this.h);
     let vF = this.vx * fx + this.vz * fz, vL = this.vx * lx + this.vz * lz;
     const speed = Math.hypot(vF, vL);
-    this.steerS = damp(this.steerS, inp.steer, Math.abs(inp.steer) < 0.01 ? 9 : 6, dt);
+    const human = this.kind === 'player' || this.kind === 'loose';
+    if (!human) this.steerS = damp(this.steerS, inp.steer, Math.abs(inp.steer) < 0.01 ? 9 : 6, dt);
+    else if (Math.abs(inp.steer) < 0.01) this.steerS = damp(this.steerS, 0, 3.6 + speed * 0.07, dt); // smooth self-centring (quicker at speed)
+    else { // CP5: slow, forgiving ramp-in (~0.85 s to full lock), quicker when reversing direction
+      const d = inp.steer - this.steerS, opp = Math.sign(d) !== Math.sign(this.steerS) && Math.abs(this.steerS) > 0.05;
+      const rate = (opp ? 2.4 : 0.9 + 0.5 * Math.abs(this.steerS)) * dt;
+      this.steerS += clamp(d, -rate, rate);
+    }
     const boosting = inp.nitro > 0 && s.nitroBoost > 1;
     this.nitroOn = boosting;
     const boost = boosting ? s.nitroBoost : 1;
@@ -325,8 +332,10 @@ export class Car {
     vL = vLn;
 
     // yaw
-    const steerMax = s.steer * 0.62 / (1 + speed * 0.05);
+    // humans: lock falls off steeply with speed (0.62 rad parked, ~0.2 at 40 km/h, ~0.07 at 180 km/h); AI keeps the old curve
+    const steerMax = human ? s.steer * 0.62 / (1 + Math.pow(speed / 10.5, 1.3)) : s.steer * 0.62 / (1 + speed * 0.05);
     const ang = this.steerS * steerMax;
+    this.visSteer = this.steerS * (0.35 + 0.65 * steerMax / Math.max(1e-3, s.steer * 0.62)); // one quantity drives road wheels AND the cockpit wheel (always in sync)
     let targetYaw = vF * Math.tan(ang) / 2.7;
     if (inp.handbrake && speed > 6) targetYaw *= 1.35 + s.oversteer * 0.5;
     targetYaw += -vL * 0.02 * s.oversteer * Math.sign(vF); // counter-yaw from slip
@@ -361,10 +370,10 @@ export class Car {
     }
     for (const w of this.wheels) {
       w.spin.rotation.x = this.spin;
-      if (w.front) w.steer.rotation.y = this.steerS * 0.45;
+      if (w.front) w.steer.rotation.y = (this.visSteer ?? this.steerS) * 0.5;
     }
     if (this.steeringWheel) {
-      this.wheelAngle = -this.steerS * 4.7; // ~540 deg lock-to-lock, follows the damped steer input (self-centres)
+      this.wheelAngle = -(this.visSteer ?? this.steerS) * 4.7; // ~540 deg lock-to-lock, follows the damped steer input (self-centres)
       this.steeringWheel.quaternion.copy(this.swQ0).multiply(new THREE.Quaternion().setFromAxisAngle(this.swAxis, this.wheelAngle));
     }
   }
