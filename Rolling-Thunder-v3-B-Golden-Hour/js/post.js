@@ -173,6 +173,18 @@ export class Post {
   constructor(renderer, scene, camera, build, quality) {
     this.renderer = renderer;
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    // CP6 phone clarity mode: no composer at all. The frame is drawn straight to the canvas at native device resolution with
+    // the context's hardware MSAA (crisp, no blur, no ghosting, no upscaling). Pass objects exist only so the game can set uniforms.
+    this.direct = !!quality.direct; this.scene = scene; this.camera = camera;
+    if (this.direct) {
+      this.composer = { setPixelRatio() {}, setSize() {} };
+      this.renderPass = { camera };
+      this.speed = new ShaderPass(SpeedShader); this.wind = new ShaderPass(WindscreenShader);
+      this.haze = new ShaderPass(HazeShader); this.haze.enabled = false;
+      this.shaft = new ShaderPass(ShaftShader); this.shaft.enabled = false;
+      this.grade = new ShaderPass(GradeShader);
+      return;
+    }
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: quality.msaa });
     this.composer = new EffectComposer(renderer, rt);
     this.renderPass = new RenderPass(scene, camera);
@@ -208,7 +220,7 @@ export class Post {
     if (quality.smaa) { this.smaa = new SMAAPass(); this.composer.addPass(this.smaa); }
     else if (quality.fxaa) { this.fxaa = new FXAAPass(); this.composer.addPass(this.fxaa); }
   }
-  setCamera(cam) { this.renderPass.camera = cam; if (this.gtao) this.gtao.camera = cam; }
+  setCamera(cam) { this.renderPass.camera = cam; this.camera = cam; if (this.gtao) this.gtao.camera = cam; }
   setSize(w, h) { this.composer.setSize(w, h); this.wind.uniforms.uRes.value.set(w, h); this.shaft.uniforms.uAsp.value = w / h; }
-  render(dt, t) { this.grade.uniforms.uTime.value = t % 100; this.haze.uniforms.uTime.value = t % 100; this.composer.render(dt); }
+  render(dt, t) { if (this.direct) { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.renderPass.camera); return; } this.grade.uniforms.uTime.value = t % 100; this.haze.uniforms.uTime.value = t % 100; this.composer.render(dt); }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { instanceModel, MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, NEON_CELLS } from './assets.js';
-import { mulberry32, segAABB, clamp } from './util.js';
+import { instanceModel, MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, NEON_CELLS } from './assets.js?v=cp6';
+import { mulberry32, segAABB, clamp } from './util.js?v=cp6';
 
 export const N = 6;              // blocks per side (inside the drivable grid)
 export const BLOCK = 64;
@@ -47,14 +47,17 @@ export class City {
     const asphalt = t.asphalt.clone(); asphalt.repeat.set(1, 1); asphalt.needsUpdate = true;
     this.roadMat = new THREE.MeshStandardMaterial({
       map: t.asphalt, normalMap: t.asphaltN, roughnessMap: t.asphaltR,
-      color: b.night ? 0x8c8c96 : 0x77736e, roughness: 1.0, metalness: 0.0,
+      color: b.night ? 0x8c8c96 : (this.quality && this.quality.direct ? 0x56534f : 0x6a6662), roughness: 1.0, metalness: 0.0,
       normalScale: new THREE.Vector2(0.8, 0.8), envMapIntensity: b.night ? 0.45 : 0.6,
     });
-    injectWet(this.roadMat, this.reflUniforms, true, 0.62);
+    // CP6: phones get plain (un-injected) road/marking shaders: nothing custom can fail to compile and drop the road on a mobile GPU
+    const plainRoad = !!(this.quality && this.quality.direct);
+    if (plainRoad && b.wet) { this.roadMat.color.setHex(0x4a4a52); this.roadMat.roughness = 0.82; this.roadMat.envMapIntensity = 0.4; }
+    if (!plainRoad) injectWet(this.roadMat, this.reflUniforms, true, 0.62);
     // CP5: markings stay bright when wet (no wet darkening) and carry a little emissive so they read on phones at night
-    this.markMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xf2f0e8, emissiveIntensity: b.night ? 0.32 : 0.06, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, envMapIntensity: 0.8 });
-    this.yellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b000, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xe8a000, emissiveIntensity: b.night ? 0.32 : 0.06, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-    injectWet(this.markMat, this.reflUniforms, false, 0.9); injectWet(this.yellowMat, this.reflUniforms, false, 0.9);
+    this.markMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xf2f0e8, emissiveIntensity: b.night ? 0.32 : 0.14, envMapIntensity: 0.8 });
+    this.yellowMat = new THREE.MeshStandardMaterial({ color: 0xf0b000, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xe8a000, emissiveIntensity: b.night ? 0.32 : 0.12 });
+    if (!plainRoad) { injectWet(this.markMat, this.reflUniforms, false, 0.9); injectWet(this.yellowMat, this.reflUniforms, false, 0.9); }
     this.sidewalkMat = new THREE.MeshStandardMaterial({
       map: t.pavers, normalMap: t.paversN, roughnessMap: t.paversR, color: b.night ? 0x8e8e94 : 0xb5aca2,
       roughness: b.night ? 0.75 : 1.0, envMapIntensity: b.night ? 0.45 : 0.5,

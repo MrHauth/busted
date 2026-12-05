@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mulberry32 } from './util.js';
+import { mulberry32 } from './util.js?v=cp6';
+import { ASSET_Q } from './config.js?v=cp6';
 
 export class Assets {
   constructor(renderer) {
@@ -32,23 +33,23 @@ export class Assets {
     const jobs = [];
     for (const n of modelNames) {
       const file = n === 'concept-car' && quality.lowCar ? 'concept-car_low' : n; // Low: 40% triangle player car
-      jobs.push(this.track(this.gltf.loadAsync(`assets/models/${file}.glb`), onProgress).then((g) => { this.models[n] = g.scene; }));
+      jobs.push(this.track(this.gltf.loadAsync(`assets/models/${file}.glb${ASSET_Q}`), onProgress).then((g) => { this.models[n] = g.scene; }));
     }
     const texList = {
       asphalt: 'asphalt_02_diff_1k.jpg', asphaltN: 'asphalt_02_nor_gl_1k.jpg', asphaltR: 'asphalt_02_rough_1k.jpg',
       pavers: 'patterned_concrete_pavers_diff_1k.jpg', paversN: 'patterned_concrete_pavers_nor_gl_1k.jpg', paversR: 'patterned_concrete_pavers_rough_1k.jpg',
     };
     for (const [k, f] of Object.entries(texList)) {
-      jobs.push(this.track(this.tex.loadAsync(`assets/textures/${f}`), onProgress).then((t) => {
+      jobs.push(this.track(this.tex.loadAsync(`assets/textures/${f}${ASSET_Q}`), onProgress).then((t) => {
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
         t.anisotropy = Math.min(8, maxAniso);
         if (k === 'asphalt' || k === 'pavers') t.colorSpace = THREE.SRGBColorSpace;
         this.textures[k] = t;
       }));
     }
-    if (build.osm) jobs.push(this.track(fetch(build.osm).then((r) => r.json()), onProgress).then((d) => { this.osm = d; }));
+    if (build.osm) jobs.push(this.track(fetch(build.osm + ASSET_Q).then((r) => r.json()), onProgress).then((d) => { this.osm = d; }));
     this.hdr.setDataType(THREE.FloatType);
-    jobs.push(this.track(this.hdr.loadAsync(build.hdri), onProgress).then((t) => {
+    jobs.push(this.track(this.hdr.loadAsync(build.hdri + ASSET_Q), onProgress).then((t) => {
       // tame HDR hot spots (sun disc / floodlights) so glossy wet roads don't explode in bloom
       const d = t.image.data, cap = build.hdrClamp || 50;
       let peak = 0;

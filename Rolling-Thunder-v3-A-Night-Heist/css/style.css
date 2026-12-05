@@ -155,3 +155,44 @@ body:not(.nitro) .nitroHelp { display: none; }
 @keyframes bustedBar { 0%, 48% { filter: brightness(1.25) saturate(1.1); } 50%, 98% { filter: brightness(0.8); } }
 @media (prefers-reduced-motion: reduce) { .logo.busted .bang, .logo.busted .lightbar { animation: none; } }
 #title .logo.busted { justify-content: flex-start; }
+
+/* ================= CP6 compact, see-through phone HUD ================= */
+:root { --sa-t: max(10px, env(safe-area-inset-top)); --sa-l: max(10px, env(safe-area-inset-left)); --sa-r: max(10px, env(safe-area-inset-right)); --sa-b: max(10px, env(safe-area-inset-bottom)); }
+.hbtn { height: 40px; padding: 0 13px; gap: 7px; border-radius: 12px; font-size: 15px; background: rgba(8,11,18,.42); backdrop-filter: none; box-shadow: none; }
+.hbtn .ico { font-size: 18px; }
+#menuBtn { top: var(--sa-t); left: var(--sa-l); }
+#liveWrap { top: var(--sa-t); right: var(--sa-r); }
+#liveMenu { min-width: 236px; }
+#liveMenu button { min-height: 44px; font-size: 15px; }
+/* minimap: small, under Menu */
+#minimap { left: var(--sa-l); top: calc(var(--sa-t) + 48px); width: 84px; height: 84px; border-width: 1.5px; box-shadow: 0 4px 14px rgba(0,0,0,.4); opacity: .9; }
+/* objective: centred in the gap between Menu and Live action (landscape); its own row beside the minimap (portrait) */
+#topCenter { top: var(--sa-t); gap: 3px; max-width: calc(100vw - 2 * 190px); }
+#stars { gap: 3px; } #stars .star { width: 18px; height: 18px; }
+#objbox { padding: 4px 10px; border-radius: 9px; background: rgba(8,11,18,.42); backdrop-filter: none; max-width: 100%; }
+#objective { font-size: 12px; letter-spacing: .08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#objSub { font-size: 10.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (orientation: portrait), (max-width: 620px) {
+  #topCenter { top: calc(var(--sa-t) + 50px); left: calc(var(--sa-l) + 96px); right: var(--sa-r); transform: none; max-width: none; align-items: flex-start; }
+  #objbox { text-align: left; }
+}
+/* speed: small, bottom centre between the control clusters */
+#speedo { bottom: var(--sa-b); }
+#spdNum { font-size: 30px; } #speedo .spdunit { font-size: 9px; letter-spacing: .2em; }
+@media (max-height: 430px) { #spdNum { font-size: 26px; } .hbtn { height: 36px; font-size: 14px; } #objective { font-size: 11px; } #stars .star { width: 15px; height: 15px; } }
+/* controls: two small round steering buttons bottom-left, two small pedals bottom-right; all inside the bottom ~18% and see-through */
+#touch .pad { width: 60px; height: 60px; min-width: 0; min-height: 0; max-width: 64px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.42); background: rgba(10,12,18,.20); backdrop-filter: none; font-size: 0; gap: 0; }
+#touch .pad span { display: none; }
+#touch .pad svg { width: 46%; height: 46%; stroke-width: 6; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#touch .pad.down { background: rgba(255,255,255,.30); transform: scale(.94); }
+#padL { left: var(--sa-l); bottom: var(--sa-b); gap: 10px; align-items: flex-end; }
+#padR { right: var(--sa-r); bottom: var(--sa-b); gap: 10px; align-items: flex-end; }
+#touch .pedal { width: 50px; height: 64px; border-radius: 12px 12px 16px 16px; }
+#touch .pedal svg { width: 62%; height: 62%; stroke-width: 3.2; }
+#padR .gas, #touch .pedal.gas { width: 48px; height: min(84px, 15vh); border-radius: 12px; }
+#touch .pedal:not(.gas) { height: min(60px, 12vh); }
+@media (max-height: 430px) { #touch .pad { width: 54px; height: 54px; } #touch .pedal { width: 46px; } }
+#prompt { bottom: calc(var(--sa-b) + 100px) !important; }
+.buildVer { margin-top: 10px; font-size: 11px; letter-spacing: .14em; color: rgba(255,255,255,.5); }
+#title .buildVer { position: absolute; right: 14px; bottom: 14px; margin: 0; }
+#rtDebug { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--sa-b) + 100px); z-index: 30; padding: 3px 8px; border-radius: 6px; background: rgba(0,0,0,.65); color: #7dffb0; font: 600 11px/1.3 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; white-space: nowrap; max-width: 98vw; overflow: hidden; }

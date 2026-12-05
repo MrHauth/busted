@@ -1,6 +1,7 @@
 // Busted! audio engine (Web Audio). Sample-based layered engine (RPM loops cross-faded + pitch-shifted, on/off throttle),
 // real-recording ambience / tyre / wind / impacts, Doppler + distance sirens, per-city ambience.
 // Sources and licences: see CREDITS.md. All samples are CC0 or procedurally rendered for this game.
+import { ASSET_Q } from './config.js?v=cp6';
 const A = 'assets/audio/';
 const RPMS = [800, 1400, 2300, 3500, 5000, 6800.1];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -50,7 +51,7 @@ export class AudioFX {
     this._loadAll();
   }
   async _fetchDec(name) {
-    const url = A + name;
+    const url = A + name + ASSET_Q;
     try {
       const r = await fetch(url); if (!r.ok) throw new Error(r.status);
       const ab = await r.arrayBuffer();

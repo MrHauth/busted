@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BUILDS, CAR_TYPES, CIVILIAN_TYPES, CIVILIAN_COLORS, getBuildId, getQuality, QUALITY } from './config.js';
-import { clamp, lerp, damp, wrapAngle, mulberry32, segAABB, fmtMoney, fmtTime } from './util.js';
-import { Assets } from './assets.js';
-import { OsmCity, circlePoly, segPoly } from './osmcity.js';
-import { Car, addLightBar } from './vehicle.js';
-import { TrafficDriver, PoliceDriver } from './ai.js';
-import { Particles, Skids, Rain } from './fx.js';
-import { Post } from './post.js';
-import { AudioFX } from './audio.js';
-import { Breakables } from './breakables.js';
-import { Cockpit } from './cockpit.js';
-import { Walker } from './walker.js';
-import { HUD } from './hud.js';
+import { BUILDS, CAR_TYPES, CIVILIAN_TYPES, CIVILIAN_COLORS, getBuildId, getQuality, QUALITY, IS_PHONE, BUILD_VERSION } from './config.js?v=cp6';
+import { clamp, lerp, damp, wrapAngle, mulberry32, segAABB, fmtMoney, fmtTime } from './util.js?v=cp6';
+import { Assets } from './assets.js?v=cp6';
+import { OsmCity, circlePoly, segPoly } from './osmcity.js?v=cp6';
+import { Car, addLightBar } from './vehicle.js?v=cp6';
+import { TrafficDriver, PoliceDriver } from './ai.js?v=cp6';
+import { Particles, Skids, Rain } from './fx.js?v=cp6';
+import { Post } from './post.js?v=cp6';
+import { AudioFX } from './audio.js?v=cp6';
+import { Breakables } from './breakables.js?v=cp6';
+import { Cockpit } from './cockpit.js?v=cp6';
+import { Walker } from './walker.js?v=cp6';
+import { HUD } from './hud.js?v=cp6';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const COPS_BY_HEAT = [0, 2, 3, 4, 6, 8];
@@ -37,7 +37,10 @@ class Game {
     this.traffic = []; this.police = []; this.loose = [];
     this._q = [];
     document.body.classList.add('build-' + this.buildId.toLowerCase());
+    this.Q = { ...this.Q };
     this.initRenderer();
+    if (new URLSearchParams(location.search).get('debug') === '1') { const d = this.debugEl = document.createElement('div'); d.id = 'rtDebug'; document.body.appendChild(d); }
+    document.querySelectorAll('.buildVer').forEach((e) => (e.textContent = BUILD_VERSION));
     this.hud = new HUD(this.build);
     this.audio = new AudioFX(this.buildId, this.build.wet > 0);
     this.bindInput();
@@ -47,8 +50,10 @@ class Game {
 
   // ------------------------------------------------------------------ setup
   initRenderer() {
-    const r = this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__RT_TEST });
-    this.dprCap = Math.min(window.devicePixelRatio || 1, this.Q.pixelRatio); this.dprNow = this.qName === 'low' ? Math.min(this.dprCap, 1.5) : this.dprCap; r.setPixelRatio(this.dprNow);
+    const prec = new URLSearchParams(location.search).get('prec'); // ?prec=mediump: mobile-GPU precision test
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: !!this.Q.direct, depth: true, stencil: false, precision: prec === 'mediump' || prec === 'lowp' ? prec : 'highp', powerPreference: 'high-performance', preserveDrawingBuffer: !!window.__RT_TEST });
+    this.dprCap = Math.min(window.devicePixelRatio || 1, this.Q.pixelRatio, 2); this.dprNow = this.dprCap; r.setPixelRatio(this.dprNow); // CP6: native device pixels (capped at 2x), never reduced at runtime
+    this.perfTier = 0;
     r.setSize(innerWidth, innerHeight);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = this.build.exposure;
@@ -57,7 +62,7 @@ class Game {
     r.shadowMap.type = THREE.PCFShadowMap;
     $('game').appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(this.build.camera.fov, innerWidth / innerHeight, 0.1, 2600);
+    this.camera = new THREE.PerspectiveCamera(this.build.camera.fov, innerWidth / innerHeight, 0.5, 3000);
     window.addEventListener('resize', () => this.onResize());
   }
   onResize() {
@@ -93,7 +98,8 @@ class Game {
         this.noRender = false; window.__rt.fixedDt = 0;
         return { state: this.state, fps: this.fps, x: this.player.x, z: this.player.z, speed: this.player.speed, stars: this.stars, cops: this.police.length };
       };
-    } else this.renderer.setAnimationLoop(() => this.frame());
+    }
+    if (!window.__RT_TEST || new URLSearchParams(location.search).get('loop') === '1') this.renderer.setAnimationLoop(() => this.frame());
     window.__rt.THREE = THREE; window.__rt.ready = true;
   }
 
@@ -440,6 +446,9 @@ class Game {
     $('title').addEventListener('click', (e) => { if (e.target.closest('a,button')) return; this.start(); });
     $('btnPlay').onclick = (e) => { e.stopPropagation(); this.start(); };
     $('btnResume').onclick = () => this.pause(false);
+    const muteLbl = () => { const b = $('btnMute'); if (b) b.innerHTML = `<span>Sound: ${this.audio.muted ? 'Off' : 'On'}</span>`; };
+    if ($('btnMute')) { muteLbl(); $('btnMute').onclick = (e) => { e.stopPropagation(); this.audio.muted = !this.audio.muted; try { localStorage.setItem('rt_muted', this.audio.muted ? '1' : '0'); } catch (_) {} muteLbl(); }; }
+    try { if (localStorage.getItem('rt_muted') === '1') { this.audio.muted = true; muteLbl(); } } catch (_) {}
     $('btnRestart').onclick = () => { $('pause').classList.remove('show'); this.state = 'results'; this.start(); };
     $('btnAgain').onclick = () => this.start();
     $('hudPause').onclick = () => this.pause(true);
@@ -904,11 +913,11 @@ class Game {
       const q = new THREE.Quaternion(); p.body.getWorldQuaternion(q);
       cam.quaternion.copy(q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.07 + this.cockpit.camRot.x - 0.03, Math.PI + clamp(-p.yawRate * 0.06, -0.12, 0.12), this.cockpit.camRot.z, 'YXZ')));
       if (shake > 0) { cam.position.x += (Math.random() - 0.5) * shake * 0.06; cam.position.y += (Math.random() - 0.5) * shake * 0.06; }
-      cam.fov = damp(cam.fov, 70 + speedN * 10 + (p.nitroOn ? 6 : 0), 4, dt); cam.near = 0.1;
+      cam.fov = damp(cam.fov, 70 + speedN * 10 + (p.nitroOn ? 6 : 0), 4, dt); cam.near = 0.2;
       cam.updateProjectionMatrix();
       return;
     }
-    if (cam.near !== 0.35) { cam.near = 0.35; cam.updateProjectionMatrix(); } // chase/walk: big near plane = ~4x depth precision at range
+    if (cam.near !== 0.5) { cam.near = 0.5; cam.updateProjectionMatrix(); } // chase/walk: big near plane = ~4x depth precision at range
     let fx = Math.sin(p.h), fz = Math.cos(p.h);
     const lb = this.state === 'play' && (this.keys.has('KeyQ') || this.touch.lookback || this.lookToggle || window.__rt.lookBack);
     if (lb !== this._lb) { this._lb = lb; snap = true; }
@@ -917,14 +926,18 @@ class Game {
     if (!lb && p.speed > 4 && p.vF > 0) { const vx = p.vx / p.speed, vz = p.vz / p.speed; dx = lerp(fx, vx, 0.45); dz = lerp(fz, vz, 0.45); const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
     if (p.vF < -3 || lb) { dx = fx; dz = fz; }
     const results = this.state === 'results';
-    const dist = C.dist + speedN * 1.4 + (results ? 4 : 0), hgt = C.height + speedN * 0.15 + (results ? 1.5 : 0);
+    // CP6: GTA/NFS-style chase framing. Raised and pulled back so the whole car sits in the lower-middle of the screen with road ahead;
+    // portrait phones (narrow horizontal FOV) get the most extra distance/height.
+    const pk = this.onFoot ? 0 : clamp((1.25 - cam.aspect) / 0.75, 0, 1), cK = this.onFoot ? { d: 1, h: 1, a: 1, f: 0, l: 1 } : { d: lerp(1.18, 1.85, pk), h: lerp(1.3, 2.0, pk), a: lerp(1.6, 2.6, pk), f: lerp(0, 8, pk), l: lerp(1.0, 1.05, pk) };
+    this._cK = cK;
+    const dist = C.dist * cK.d + speedN * 1.4 + (results ? 4 : 0), hgt = C.height * cK.h + speedN * 0.15 + (results ? 1.5 : 0);
     const tx = p.x - dx * dist, tz = p.z - dz * dist;
-    if (!this.camPos || snap) { this.camPos = new THREE.Vector3(tx, hgt, tz); V.look.set(p.x + fx * C.lookAhead, C.lookH, p.z + fz * C.lookAhead); }
+    if (!this.camPos || snap) { this.camPos = new THREE.Vector3(tx, hgt, tz); V.look.set(p.x + fx * C.lookAhead * cK.a, C.lookH * cK.l, p.z + fz * C.lookAhead * cK.a); }
     const k = 1 - Math.exp(-C.lag * dt);
     this.camPos.x += (tx - this.camPos.x) * k; this.camPos.z += (tz - this.camPos.z) * k; this.camPos.y += (hgt - this.camPos.y) * Math.min(1, k * 1.5);
     // keep a minimum distance so the car never fills the screen
     let ox = this.camPos.x - p.x, oz = this.camPos.z - p.z, od = Math.hypot(ox, oz);
-    const minD = dist * 0.75, maxD = dist * 1.35;
+    const minD = dist * 0.75, maxD = dist * 1.2;
     if (od < minD) { this.camPos.x = p.x + ox / od * minD; this.camPos.z = p.z + oz / od * minD; }
     if (od > maxD) { this.camPos.x = p.x + ox / od * maxD; this.camPos.z = p.z + oz / od * maxD; }
     // building occlusion pull-in
@@ -933,7 +946,7 @@ class Game {
     let tMin = 1;
     for (const b of this._q) { if (b.water) continue; const t = b.poly ? segPoly(p.x, p.z, cpx, cpz, b.poly) : segAABB(p.x, p.z, cpx, cpz, { minx: b.minx - 0.4, maxx: b.maxx + 0.4, minz: b.minz - 0.4, maxz: b.maxz + 0.4 }); if (t >= 0 && t < tMin) tMin = t; }
     if (tMin < 1) { cpx = p.x + (cpx - p.x) * tMin * 0.95; cpz = p.z + (cpz - p.z) * tMin * 0.95; }
-    const look = new THREE.Vector3(p.x + fx * C.lookAhead, C.lookH, p.z + fz * C.lookAhead);
+    const look = new THREE.Vector3(p.x + fx * C.lookAhead * cK.a, C.lookH * cK.l, p.z + fz * C.lookAhead * cK.a);
     V.look.lerp(look, 1 - Math.exp(-12 * dt));
     cam.position.set(cpx, this.camPos.y, cpz);
     if (shake > 0) { const s = shake * 0.22; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
@@ -941,8 +954,8 @@ class Game {
     cam.lookAt(V.look);
     V.roll = damp(V.roll, -p.steerS * C.roll * Math.min(1, speedN * 1.4) + clamp(p.vL * 0.004, -0.03, 0.03), 4, dt);
     cam.rotateZ(V.roll);
-    const fovT = lerp(C.fov, C.fovMax, Math.pow(clamp(speedN, 0, 1), 1.3)) + (p.nitroOn ? 9 : 0);
-    cam.fov = damp(cam.fov, fovT, 3, dt); cam.near = 0.1;
+    const fovT = lerp(C.fov + cK.f, C.fovMax + cK.f * 0.5, Math.pow(clamp(speedN, 0, 1), 1.3)) + (p.nitroOn ? 9 : 0);
+    cam.fov = damp(cam.fov, fovT, 3, dt); cam.near = 0.5; cam.far = 3000;
     cam.updateProjectionMatrix();
   }
 
@@ -973,13 +986,15 @@ class Game {
     const now = performance.now();
     let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     if (window.__rt.fixedDt) dt = window.__rt.fixedDt;
-    this.fps = this.fps ? lerp(this.fps, 1 / Math.max(dt, 1e-3), 0.05) : 60;
-    if (this.Q.adaptive && this.state === 'play' && !window.__rt.fixedDt && !document.hidden) { // phones: keep the image sharp (up to 2x DPR) but back off if the GPU can't hold ~45 fps
+    const rawDt = Math.max(1e-3, (now - (this._fpsL || now - 16)) / 1000); this._fpsL = now;
+    this.fps = this.fps ? lerp(this.fps, 1 / rawDt, 0.08) : 60; // measured from real frame time (dt above is clamped for physics)
+    if (this.Q.adaptive && this.state === 'play' && !window.__rt.fixedDt && !document.hidden) { // phones: hold ~40+ fps by shedding shadows / draw distance / LOD, NEVER resolution
       this._ad = (this._ad || 0) + 1; this._adT = (this._adT || 0) + (now - (this._adL || now)); this._adL = now;
-      if (this._ad >= 90) { const avg = this._adT / this._ad; this._ad = 0; this._adT = 0;
-        const next = avg > 24 ? Math.max(1.0, this.dprNow - 0.25) : avg < 15.5 ? Math.min(this.dprCap, this.dprNow + 0.25) : this.dprNow;
-        if (next !== this.dprNow) { this.dprNow = next; this.renderer.setPixelRatio(next); if (this.post) this.post.composer.setPixelRatio(next); this.onResize(); } }
+      if ((this._adT >= 2500 && this._ad >= 8) || this._adT >= 6000) { const avg = this._adT / this._ad; this._ad = 0; this._adT = 0; this.frameMs = avg;
+        if (avg > 25 && this.perfTier < 4) this.setPerfTier(this.perfTier + 1); else if (avg < 14 && this.perfTier > 0) this.setPerfTier(this.perfTier - 1); }
     } else this._adL = now;
+    if (this.perfTier >= 1 && this.renderer.shadowMap.enabled) { this._shF = (this._shF || 0) + 1; this.renderer.shadowMap.needsUpdate = this._shF % (this.perfTier >= 2 ? 4 : 2) === 0; }
+    if (this.debugEl) { this._dbT = (this._dbT || 0) + dt; if (this._dbT > 0.5) { this._dbT = 0; const b = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.debugEl.textContent = `${BUILD_VERSION} | render ${this.renderer.getPixelRatio().toFixed(2)}x (dpr ${(window.devicePixelRatio || 1).toFixed(2)}) ${b.x}x${b.y} | ${Math.round(this.fps)} fps | tier ${this.perfTier} | ${this.qName}${this.Q.direct ? ' direct+MSAA' : ' post'} | calls ${this.renderer.info.render.calls}`; } }
     if (this._shaderFail && this.city) { this._shaderFail = false; const C = this.city; for (const m of [C.roadMat, C.markMat, C.yellowMat, ...(C.facadeMats || [])]) { if (m) { m.onBeforeCompile = () => {}; m.customProgramCacheKey = () => 'plain'; m.needsUpdate = true; } } }
     if (this.state === 'paused') { this.render(0); return; }
     this.slowmo = damp(this.slowmo, 1, 2.5, dt);
@@ -1047,6 +1062,16 @@ class Game {
     const W = this.post.wind.uniforms; W.uOn.value = ckOn ? 1 : 0; W.uTime.value = this.time; W.uSpeed.value = clamp(p.speed / 50, 0, 1.5); W.tMask.value = this.cockpit.maskRT.texture;
     if (this.cabinLight) this.cabinLight.intensity = this.camMode === 'cockpit' ? (this.build.night ? 1.6 : 0.8) : 0;
     this.render(dt);
+  }
+  // CP6 phone performance ladder: shadows first, then draw distance and car LOD; resolution is never lowered
+  setPerfTier(t) {
+    this.perfTier = t; const sm = this.renderer.shadowMap;
+    sm.autoUpdate = t === 0; sm.needsUpdate = true;
+    this.camera.far = t >= 3 ? 1400 : 3000; this.camera.updateProjectionMatrix();
+    this.Q.aiCull = t >= 3 ? 70 : t >= 2 ? 85 : 95;
+    const lodD = t >= 2 ? 22 : 36;
+    for (const c of this.allCars ? this.allCars() : []) c.root && c.root.traverse((o) => { if (o.isLOD && o.levels[1]) o.levels[1].distance = lodD; });
+    if (this.scene.fog && this.scene.fog.density !== undefined) { this._fog0 = this._fog0 ?? this.scene.fog.density; this.scene.fog.density = this._fog0 * (t >= 4 ? 1.6 : 1); }
   }
   render(dt) {
     if (this.noRender) return;

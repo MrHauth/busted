@@ -1,4 +1,4 @@
-import { clamp, wrapAngle, lerp } from './util.js';
+import { clamp, wrapAngle, lerp } from './util.js?v=cp6';
 
 // ---------------------------------------------------------------------------
 // Civilian traffic: kinematic lane following over the real OSM road graph,

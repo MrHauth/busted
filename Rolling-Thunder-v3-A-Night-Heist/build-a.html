@@ -8,9 +8,9 @@
 <meta name="application-name" content="Busted!">
 <meta name="theme-color" content="#0a0c14">
 <title>Busted! — Build A: Night Heist</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=cp6">
 <script>window.RT_BUILD = 'A';</script>
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/jsm/" } }</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js?v=cp6", "three/addons/": "./vendor/jsm/" } }</script>
 </head>
 <body>
 <div id="game"></div>
@@ -38,6 +38,7 @@
     <span><b>Live action</b> menu: get out, steal a car, camera…</span>
     <span><kbd>Space</kbd> handbrake</span><span><kbd>F</kbd> get out / in</span><span><kbd>E</kbd> steal car</span><span><kbd>C</kbd> camera</span><span><kbd>Esc</kbd> menu</span>
   </div>
+  <div class="buildVer"></div>
   <div class="mapcredit">Real district: <b>Shibuya, Tokyo</b> · Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL) · Car: "Car Concept" by Eric Chadwick / Darmstadt Graphics Group (CC BY 4.0) · <a href="CREDITS.md" target="_blank">Credits</a></div>
 </div>
 
@@ -82,8 +83,10 @@
     <button class="btn primary" id="btnResume"><span>Resume</span></button>
     <button class="btn" id="btnRestart"><span>Restart heist</span></button>
     <button class="btn qbtn"><span>Graphics</span></button>
+    <button class="btn" id="btnMute"><span>Sound: On</span></button>
     <button class="btn" id="btnMainMenu"><span>Main menu</span></button>
   </div>
+  <div class="buildVer"></div>
   <div class="helpgrid">
     <div><b>&#9664; &#9654;</b> steer &nbsp;·&nbsp; <b>GAS</b> go &nbsp;·&nbsp; <b>BRAKE</b> stop / reverse</div>
     <div><b>Brake + steer</b> at speed = drift</div>
@@ -106,6 +109,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=cp6"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp, lerp } from './util.js';
+import { clamp, damp, lerp } from './util.js?v=cp6';
 
 const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
@@ -227,19 +227,34 @@ export class Car {
     for (const m of this.tailMats) { m.emissive = new THREE.Color(1, 0.05, 0.03); m.emissiveIntensity = opts.tailIntensity ?? 2; }
     this.tailBase = opts.tailIntensity ?? 2;
 
-    // wheels: insert steer + spin pivots
+    // wheels (CP6): proper suspension hierarchy per wheel, built in the CAR BODY frame so the axes are always right whatever the
+    // source model's node orientation:  knuckle (steer, rotates about body-vertical Y)  ->  hub (spins about the axle, body X)  ->  wheel mesh.
+    // The pivot is the measured hub centre (bounding-box centre of the wheel), so the wheel spins dead true with no wobble.
     this.wheels = [];
+    this.body.updateMatrixWorld(true);
+    const bodyInv = new THREE.Matrix4().copy(this.body.matrixWorld).invert();
     for (const nm of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
       const w = this.model.getObjectByName(nm);
       if (!w || !w.parent) continue;
-      const steer = new THREE.Group(), spin = new THREE.Group();
-      steer.position.copy(w.position);
-      w.parent.add(steer); steer.add(spin); spin.add(w); w.position.set(0, 0, 0);
-      this.wheels.push({ steer, spin, front: nm[6] === 'F', right: nm[7] === 'R' });
+      const par = w.parent; par.updateMatrixWorld(true);
+      const wb = new THREE.Box3(); w.traverse((o) => { if (o.isMesh && o.geometry) { o.geometry.computeBoundingBox(); wb.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(bodyInv, o.matrixWorld))); } });
+      if (wb.isEmpty()) continue;
+      const hubB = wb.getCenter(new THREE.Vector3()), sz = wb.getSize(new THREE.Vector3());
+      // knuckle lives under the wheel's original parent (keeps LOD switching intact) but is oriented to the body frame
+      const steer = new THREE.Group(), spin = new THREE.Group(); steer.name = nm + '_knuckle'; spin.name = nm + '_hub';
+      const parW = new THREE.Matrix4().multiplyMatrices(bodyInv, par.matrixWorld), parInv = parW.clone().invert();
+      steer.position.copy(hubB).applyMatrix4(parInv);
+      const pq = new THREE.Quaternion(); parW.decompose(new THREE.Vector3(), pq, new THREE.Vector3()); steer.quaternion.copy(pq).invert();
+      const ps = new THREE.Vector3(); parW.decompose(new THREE.Vector3(), new THREE.Quaternion(), ps); steer.scale.set(1 / ps.x, 1 / ps.y, 1 / ps.z);
+      par.add(steer); steer.add(spin); steer.updateMatrixWorld(true);
+      spin.attach(w); // keeps the wheel exactly where it was, now parented to the hub
+      const r = Math.max(0.22, sz.y / 2), width = Math.max(0.12, Math.min(sz.x, 0.45));
+      let hasTread = false; w.traverse((o) => { if (o.isMesh && /tread/i.test((o.material && o.material.name) || '')) hasTread = true; });
+      if (opts.tread !== false && !hasTread) spin.add(treadBand(r, width, hubB.x > 0));
+      this.wheels.push({ steer, spin, front: nm[6] === 'F', right: nm[7] === 'R', r, lock: sz.x > 0.5 ? 0.42 : 0.54 }); // very wide supercar tyres: less lock so they stay inside the arches
     }
-    const wfl = this.model.getObjectByName('wheel_FL');
-    this.wheelR = 0.34;
-    if (wfl) { _box.setFromObject(wfl); this.wheelR = Math.max(0.25, (_box.max.y - _box.min.y) / 2); }
+    const wfl = this.wheels.find((w) => w.front);
+    this.wheelR = wfl ? wfl.r : 0.34;
 
     // steering wheel axis
     this.steeringWheel = this.model.getObjectByName('steering_wheel');
@@ -369,8 +384,8 @@ export class Car {
       this.body.position.y = Math.abs(this.roll) * 0.4;
     }
     for (const w of this.wheels) {
-      w.spin.rotation.x = this.spin;
-      if (w.front) w.steer.rotation.y = (this.visSteer ?? this.steerS) * 0.5;
+      w.spin.rotation.x = this.spin; // about the axle (body X) through the hub centre
+      if (w.front) w.steer.rotation.y = clamp((this.visSteer ?? this.steerS) * w.lock * 1.04, -w.lock, w.lock); // knuckle about vertical Y, up to ~31 deg
     }
     if (this.steeringWheel) {
       this.wheelAngle = -(this.visSteer ?? this.steerS) * 4.7; // ~540 deg lock-to-lock, follows the damped steer input (self-centres)
@@ -527,4 +542,21 @@ export function addLightBar(car) {
   red.position.set(cx + w * 0.25, cy, cz); blue.position.set(cx - w * 0.25, cy, cz);
   car.model.add(red, blue);
   car.strobe = { red, blue, redC: red.material.color.clone(), blueC: blue.material.color.clone(), top: new THREE.Vector3(cx, cy, cz) };
+}
+
+// CP6: a thin tread band on every tyre (shared geometry/texture) so the wheel's rotation reads clearly at any distance
+let _treadMat = null; const _treadGeo = new Map();
+function treadBand(r, width, outer) {
+  if (!_treadMat) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); // u = around the tyre, v = across the tread
+    x.fillStyle = '#1d1d20'; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = '#050506'; x.fillRect(0, 29, 256, 6); x.fillRect(0, 12, 256, 2); x.fillRect(0, 50, 256, 2);
+    for (let i = 0; i < 32; i++) { const u = i * 8; x.fillRect(u, 0, 3, 27); x.fillRect(u + 4, 37, 3, 27); }
+    x.fillStyle = '#34343a'; for (let i = 0; i < 32; i += 4) x.fillRect(i * 8 + 1, 18, 1, 6);
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    _treadMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.92, metalness: 0, color: 0xffffff });
+  }
+  const k = r.toFixed(3) + '/' + width.toFixed(3);
+  if (!_treadGeo.has(k)) { const g = new THREE.CylinderGeometry(r * 1.004, r * 1.004, width * 0.82, 40, 1, true); g.rotateZ(Math.PI / 2); _treadGeo.set(k, g); }
+  const m = new THREE.Mesh(_treadGeo.get(k), _treadMat); m.name = 'tread'; m.castShadow = false; m.receiveShadow = true; return m;
 }

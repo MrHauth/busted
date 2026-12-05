@@ -1,6 +1,6 @@
 // On-foot player character: procedural low-poly human with a walk/run cycle.
 import * as THREE from 'three';
-import { clamp, damp, wrapAngle } from './util.js';
+import { clamp, damp, wrapAngle } from './util.js?v=cp6';
 
 export class Walker {
   constructor(night) {

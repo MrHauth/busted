@@ -61,17 +61,20 @@ export function getBuildId() {
   return (p || window.RT_BUILD || 'A').toUpperCase() === 'B' ? 'B' : 'A';
 }
 
+export const IS_PHONE = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(innerWidth, innerHeight) < 900);
 export function getQuality() {
   const p = new URLSearchParams(location.search).get('q');
   if (p === 'low' || p === 'high' || p === 'ultra') return p;
+  if (IS_PHONE) return 'low'; // CP6: phones always start on the crisp phone preset (an old stored desktop preset is ignored)
   const s = localStorage.getItem('rt_quality');
   if (s === 'low' || s === 'high' || s === 'ultra') return s;
-  const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && innerWidth < 1100);
-  return mobile ? 'low' : 'high';
+  return 'high';
 }
+export const BUILD_VERSION = 'CP6 · 2026-12-05';
+export const ASSET_Q = '?v=cp6';
 
 export const QUALITY = {
   ultra: { pixelRatio: 2.0, shadowSize: 4096, msaa: 4, reflection: true, reflScale: 0.75, lampLights: 12, sirenLights: 6, traffic: 28, maxCops: 10, policeLod0: true, bloom: true, fxaa: false, smaa: true, gtao: true, lut: true, shafts: true, haze: true, rain: 1.4, particles: 1.4, aiCull: 260 },
   high:  { pixelRatio: 1.5, shadowSize: 2048, msaa: 4, reflection: true, reflScale: 0.5, lampLights: 8, sirenLights: 4, traffic: 22, maxCops: 8, policeLod0: true, bloom: true, fxaa: false, smaa: false, gtao: false, lut: true, shafts: true, haze: true, rain: 1.0, particles: 1.0, aiCull: 200 },
-  low:   { pixelRatio: 2.0, adaptive: true, shadowSize: 1024, msaa: 0, reflection: false, reflScale: 0.35, lampLights: 3, sirenLights: 2, traffic: 12, maxCops: 5, policeLod0: false, bloom: true, fxaa: false, smaa: true, gtao: false, lut: true, shafts: false, haze: false, rain: 0.5, particles: 0.5, aiCull: 95, lowCar: true },
+  low:   { pixelRatio: 2.0, adaptive: true, direct: true, shadowSize: 1024, msaa: 0, reflection: false, reflScale: 0.35, lampLights: 3, sirenLights: 2, traffic: 12, maxCops: 5, policeLod0: false, bloom: false, fxaa: false, smaa: false, gtao: false, lut: true, shafts: false, haze: false, rain: 0.5, particles: 0.5, aiCull: 95, lowCar: true },
 };

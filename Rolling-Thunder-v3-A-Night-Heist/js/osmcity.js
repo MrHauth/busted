@@ -1,12 +1,12 @@
 // Busted! v3: real-world district built from OpenStreetMap data
 // (© OpenStreetMap contributors, ODbL). Same interface as the old grid City.
 import * as THREE from 'three';
-import { City, injectWet, newArr, quadT, quadUV, box, toGeo, mkCanvas } from './city.js';
-import { MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, JP_SIGN_COLS, JP_SIGN_ROWS, AE_SIGN_COLS, AE_SIGN_ROWS, instanceModel } from './assets.js';
-import { mulberry32, clamp } from './util.js';
+import { City, injectWet, newArr, quadT, quadUV, box, toGeo, mkCanvas } from './city.js?v=cp6';
+import { MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, JP_SIGN_COLS, JP_SIGN_ROWS, AE_SIGN_COLS, AE_SIGN_ROWS, instanceModel } from './assets.js?v=cp6';
+import { mulberry32, clamp } from './util.js?v=cp6';
 
 const EMPTY = [];
-const ROAD_Y = 0.03, MARK_Y = 0.045, CURB_H = 0.16;
+const ROAD_Y = 0.03, MARK_Y = 0.052, CURB_H = 0.16; // CP6: road slab sits 15 cm above the ground plane, markings 2 cm above the asphalt: pure geometry separation, no polygonOffset
 
 // ---------------------------------------------------------------- geometry helpers
 export function pointInPoly(x, z, p) {
@@ -223,8 +223,8 @@ export class OsmCity {
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0 + 2 * m) / 3.2, uv.getY(i) * (z1 - z0 + 2 * m) / 3.2);
     const ground = new THREE.Mesh(g, this.driveLeft ? this.alleyMat() : this.sandMat()); ground.position.set((x0 + x1) / 2, -0.12, (z0 + z1) / 2); ground.receiveShadow = true; /* ground sunk 12 cm: never wins the depth test against roads, even on low-precision mobile depth */ this.groundGroup.add(ground);
     // parks / water / plazas
-    const park = new THREE.MeshStandardMaterial({ color: this.build.night ? 0x1d2a1c : 0x55603a, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    const water = new THREE.MeshPhysicalMaterial({ color: this.build.night ? 0x050a12 : 0x16384a, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const park = new THREE.MeshStandardMaterial({ color: this.build.night ? 0x1d2a1c : 0x55603a, roughness: 1 });
+    const water = new THREE.MeshPhysicalMaterial({ color: this.build.night ? 0x050a12 : 0x16384a, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1 });
     const geos = { park: [], water: [], plaza: [], rail: [] };
     for (const a of this.data.areas) {
       const shape = []; for (let i = 0; i < a.p.length; i += 2) shape.push(new THREE.Vector2(a.p[i], a.p[i + 1]));
@@ -370,7 +370,7 @@ export class OsmCity {
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(R, 3));
     const nor = new Float32Array(R.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; rg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     const uv = []; for (let i = 0; i < R.length; i += 3) uv.push(R[i] / 7, R[i + 2] / 7); rg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    this.roadMat.polygonOffset = true; this.roadMat.polygonOffsetFactor = -2; this.roadMat.polygonOffsetUnits = -2;
+    this.roadMat.polygonOffset = false;
     const road = new THREE.Mesh(rg, this.roadMat); road.receiveShadow = true; this.groundGroup.add(road);
     // fix winding: ensure faces point up
     const pa = rg.attributes.position.array;
