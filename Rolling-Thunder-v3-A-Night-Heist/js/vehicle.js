@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp, damp, lerp } from './util.js?v=cp6';
+import { clamp, damp, lerp } from './util.js?v=cp7';
 
 const _v = new THREE.Vector3();
 const _box = new THREE.Box3();
@@ -157,7 +157,7 @@ function compactCar(src) {
   nearLevel.add(nearG);
   // far level: classes + kept unique emissive/textured meshes are dropped except light bars (added later per car)
   const lod = new THREE.LOD(); lod.name = 'carLOD';
-  lod.addLevel(nearLevel, 0); lod.addLevel(farG, 36);
+  lod.addLevel(nearLevel, 0); lod.addLevel(farG, 50);
   src.add(lod);
 }
 
@@ -248,9 +248,16 @@ export class Car {
       const ps = new THREE.Vector3(); parW.decompose(new THREE.Vector3(), new THREE.Quaternion(), ps); steer.scale.set(1 / ps.x, 1 / ps.y, 1 / ps.z);
       par.add(steer); steer.add(spin); steer.updateMatrixWorld(true);
       spin.attach(w); // keeps the wheel exactly where it was, now parented to the hub
-      const r = Math.max(0.22, sz.y / 2), width = Math.max(0.12, Math.min(sz.x, 0.45));
+      // CP7: brake calipers are fixed to the knuckle (they steer with the wheel but never spin with it)
+      const cal = []; w.traverse((o) => { if (o !== w && /brakepad|caliper/i.test(o.name || '')) cal.push(o); }); for (const o of cal) steer.attach(o);
+      // CP7: true tyre radius from the vertices (a transformed bounding box over-estimates a rotated wheel by up to ~40%,
+      // which made the spin rate, the tread band and the blur disc all wrong)
+      let rv = 0; { const v = new THREE.Vector3(), Mx = new THREE.Matrix4(); w.updateMatrixWorld(true); w.traverse((o) => { if (!o.isMesh || !o.geometry || /brake|caliper/i.test(o.name || '')) return; Mx.multiplyMatrices(bodyInv, o.matrixWorld); const P = o.geometry.attributes.position; const st = Math.max(1, Math.floor(P.count / 3000)); for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i).applyMatrix4(Mx); const d = Math.hypot(v.y - hubB.y, v.z - hubB.z); if (d > rv) rv = d; } }); }
+      const r = Math.max(0.22, rv > 0.15 ? rv : sz.y / 2), width = Math.max(0.12, Math.min(sz.x, 0.45));
       let hasTread = false; w.traverse((o) => { if (o.isMesh && /tread/i.test((o.material && o.material.name) || '')) hasTread = true; });
       if (opts.tread !== false && !hasTread) spin.add(treadBand(r, width, hubB.x > 0));
+      // CP7: motion-blur disc on the outer face; fades in with wheel angular speed so the rim never wagon-wheels
+      if (opts.blur !== false) { if (!this._blurMat) this._blurMat = blurMat(); const side = Math.sign(hubB.x) || 1; const d = new THREE.Mesh(blurGeo(r), this._blurMat); d.rotation.y = side * Math.PI / 2; d.position.x = side * (Math.min(sz.x, 0.5) / 2 + 0.004); d.renderOrder = 2; d.name = 'rimBlur'; d.castShadow = false; steer.add(d); }
       this.wheels.push({ steer, spin, front: nm[6] === 'F', right: nm[7] === 'R', r, lock: sz.x > 0.5 ? 0.42 : 0.54 }); // very wide supercar tyres: less lock so they stay inside the arches
     }
     const wfl = this.wheels.find((w) => w.front);
@@ -324,21 +331,24 @@ export class Car {
     const boosting = inp.nitro > 0 && s.nitroBoost > 1;
     this.nitroOn = boosting;
     const boost = boosting ? s.nitroBoost : 1;
-    const top = s.top * (s.topMul || 1) * (boosting ? 1.22 : 1);
+    // CP7: damage costs power and steering; off the tarmac (sand, grass, plazas) costs grip and speed
+    const dm = this.damage || 0, dmg = 1 - Math.min(0.3, dm * 0.003), off = human && this.offRoad;
+    const top = s.top * (s.topMul || 1) * (boosting ? 1.22 : 1) * (off ? 0.55 : 1);
     if (inp.throttle > 0) {
       if (vF < -1) vF += s.brake * inp.throttle * dt;
-      else { const f = 1 - Math.pow(clamp(vF / top, 0, 1), 1.7); vF += s.accel * boost * inp.throttle * Math.max(0.06, f) * dt; }
+      else { const f = 1 - Math.pow(clamp(vF / top, 0, 1), 1.7); vF += s.accel * boost * dmg * (off ? 0.7 : 1) * inp.throttle * Math.max(0.06, f) * dt; }
     }
     if (inp.brake > 0) {
       if (vF > 0.8) vF -= s.brake * inp.brake * dt;
-      else vF = Math.max(vF - s.accel * 0.5 * inp.brake * dt, -s.top * 0.28);
+      else vF = Math.max(vF - s.accel * 0.5 * inp.brake * dt, -6.95); // reverse tops out at 25 km/h
     }
-    if (inp.throttle === 0 && inp.brake === 0) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 2.2 * dt);
+    if (inp.throttle === 0 && inp.brake === 0) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 1.6 * dt);
+    if (off) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (3 + Math.abs(vF) * 0.06) * dt);
     vF -= vF * Math.abs(vF) * 0.00018 * dt * 10;
     if (inp.handbrake) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 6 * dt);
 
     // lateral grip (drift)
-    let grip = inp.handbrake ? s.driftGrip : s.grip;
+    let grip = (inp.handbrake ? s.driftGrip : s.grip) * (off ? 0.55 : 1);
     const slip = Math.abs(vL);
     if (s.oversteer > 1) grip *= lerp(1, 0.5, clamp((slip - 2) / 7, 0, 1)); // B: drifts sustain
     const vLn = vL * Math.exp(-grip * dt);
@@ -349,7 +359,7 @@ export class Car {
     // yaw
     // humans: lock falls off steeply with speed (0.62 rad parked, ~0.2 at 40 km/h, ~0.07 at 180 km/h); AI keeps the old curve
     const steerMax = human ? s.steer * 0.62 / (1 + Math.pow(speed / 10.5, 1.3)) : s.steer * 0.62 / (1 + speed * 0.05);
-    const ang = this.steerS * steerMax;
+    const ang = this.steerS * steerMax * (1 - Math.min(0.25, dm * 0.0025));
     this.visSteer = this.steerS * (0.35 + 0.65 * steerMax / Math.max(1e-3, s.steer * 0.62)); // one quantity drives road wheels AND the cockpit wheel (always in sync)
     let targetYaw = vF * Math.tan(ang) / 2.7;
     if (inp.handbrake && speed > 6) targetYaw *= 1.35 + s.oversteer * 0.5;
@@ -365,10 +375,15 @@ export class Car {
   }
 
   // kinematic update (traffic)
-  setKinematic(x, z, h, speed) {
+  setKinematic(x, z, h, speed, dt = 0.016) {
     const fx = Math.sin(h), fz = Math.cos(h);
     this.x = x; this.z = z;
-    this.yawRate = (h - this.h) / 0.016;
+    if (dt > 1e-4) {
+      this.yawRate = (h - this.h) / dt;
+      // CP7: front wheels follow the path curvature (bicycle model: delta = atan(wheelbase * yawRate / v))
+      const v = Math.max(1.5, Math.abs(speed)), delta = Math.atan(2.7 * this.yawRate / v) * Math.sign(speed || 1), lock = (this.wheels[0] && this.wheels[0].lock) || 0.54;
+      this.visSteer = damp(this.visSteer || 0, clamp(delta / (lock * 1.04), -1, 1), 8, dt);
+    }
     this.h = h; this.vx = fx * speed; this.vz = fz * speed; this.vF = speed; this.vL = 0;
   }
 
@@ -383,6 +398,7 @@ export class Car {
       this.body.rotation.set(this.pitch, 0, this.roll, 'YXZ');
       this.body.position.y = Math.abs(this.roll) * 0.4;
     }
+    if (this._blurMat) { const om = Math.abs(this.vF) / Math.max(0.2, this.wheelR); const k = clamp((om - 17) / 22, 0, 1); this._blurMat.opacity = k * k * (3 - 2 * k) * 0.93; this._blurMat.visible = k > 0.01; }
     for (const w of this.wheels) {
       w.spin.rotation.x = this.spin; // about the axle (body X) through the hub centre
       if (w.front) w.steer.rotation.y = clamp((this.visSteer ?? this.steerS) * w.lock * 1.04, -w.lock, w.lock); // knuckle about vertical Y, up to ~31 deg
@@ -559,4 +575,21 @@ function treadBand(r, width, outer) {
   const k = r.toFixed(3) + '/' + width.toFixed(3);
   if (!_treadGeo.has(k)) { const g = new THREE.CylinderGeometry(r * 1.004, r * 1.004, width * 0.82, 40, 1, true); g.rotateZ(Math.PI / 2); _treadGeo.set(k, g); }
   const m = new THREE.Mesh(_treadGeo.get(k), _treadMat); m.name = 'tread'; m.castShadow = false; m.receiveShadow = true; return m;
+}
+
+// CP7: radial motion-blur disc (what a spinning alloy looks like on camera: smeared silver rim band, dark tyre ring)
+let _blurTex = null; const _blurGeos = new Map();
+function blurGeo(r) { const k = r.toFixed(3); if (!_blurGeos.has(k)) _blurGeos.set(k, new THREE.CircleGeometry(r * 0.985, 40)); return _blurGeos.get(k); }
+function blurMat() {
+  if (!_blurTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), R = 128;
+    const g = x.createRadialGradient(R, R, 0, R, R, R);
+    g.addColorStop(0, '#2a2b2e'); g.addColorStop(0.16, '#3a3b3f'); g.addColorStop(0.2, '#8d9096'); g.addColorStop(0.45, '#a7aab0'); g.addColorStop(0.62, '#7c7f85');
+    g.addColorStop(0.68, '#c9ccd2'); g.addColorStop(0.71, '#2a2a2d'); g.addColorStop(0.74, '#161618'); g.addColorStop(0.92, '#1d1d20'); g.addColorStop(1, '#101012');
+    x.fillStyle = g; x.beginPath(); x.arc(R, R, R, 0, Math.PI * 2); x.fill();
+    x.globalAlpha = 0.18; for (let i = 0; i < 26; i++) { const rr = R * (0.2 + 0.5 * i / 26); x.strokeStyle = i % 2 ? '#e8ebf0' : '#55585e'; x.lineWidth = 1 + (i % 3); x.beginPath(); x.arc(R, R, rr, 0, Math.PI * 2); x.stroke(); }
+    x.globalAlpha = 0.12; x.strokeStyle = '#6a6a70'; x.lineWidth = 3; x.beginPath(); x.arc(R, R, R * 0.83, 0, Math.PI * 2); x.stroke();
+    _blurTex = new THREE.CanvasTexture(c); _blurTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const bm = new THREE.MeshStandardMaterial({ name: 'mirror_rimblur', map: _blurTex, transparent: true, opacity: 0, depthWrite: false, roughness: 0.38, metalness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); return bm;
 }

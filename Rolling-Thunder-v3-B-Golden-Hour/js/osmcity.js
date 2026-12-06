@@ -1,9 +1,9 @@
 // Busted! v3: real-world district built from OpenStreetMap data
 // (© OpenStreetMap contributors, ODbL). Same interface as the old grid City.
 import * as THREE from 'three';
-import { City, injectWet, newArr, quadT, quadUV, box, toGeo, mkCanvas } from './city.js?v=cp6';
-import { MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, JP_SIGN_COLS, JP_SIGN_ROWS, AE_SIGN_COLS, AE_SIGN_ROWS, instanceModel } from './assets.js?v=cp6';
-import { mulberry32, clamp } from './util.js?v=cp6';
+import { City, injectWet, newArr, quadT, quadUV, box, toGeo, mkCanvas } from './city.js?v=cp7';
+import { MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, JP_SIGN_COLS, JP_SIGN_ROWS, AE_SIGN_COLS, AE_SIGN_ROWS, instanceModel } from './assets.js?v=cp7';
+import { mulberry32, clamp } from './util.js?v=cp7';
 
 const EMPTY = [];
 const ROAD_Y = 0.03, MARK_Y = 0.052, CURB_H = 0.16; // CP6: road slab sits 15 cm above the ground plane, markings 2 cm above the asphalt: pure geometry separation, no polygonOffset
@@ -223,7 +223,7 @@ export class OsmCity {
     const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0 + 2 * m) / 3.2, uv.getY(i) * (z1 - z0 + 2 * m) / 3.2);
     const ground = new THREE.Mesh(g, this.driveLeft ? this.alleyMat() : this.sandMat()); ground.position.set((x0 + x1) / 2, -0.12, (z0 + z1) / 2); ground.receiveShadow = true; /* ground sunk 12 cm: never wins the depth test against roads, even on low-precision mobile depth */ this.groundGroup.add(ground);
     // parks / water / plazas
-    const park = new THREE.MeshStandardMaterial({ color: this.build.night ? 0x1d2a1c : 0x55603a, roughness: 1 });
+    const lt = this.lawnTex(); const park = new THREE.MeshStandardMaterial({ map: lt, roughness: 1 });
     const water = new THREE.MeshPhysicalMaterial({ color: this.build.night ? 0x050a12 : 0x16384a, roughness: 0.05, metalness: 0.1, envMapIntensity: 1.4, clearcoat: 1 });
     const geos = { park: [], water: [], plaza: [], rail: [] };
     for (const a of this.data.areas) {
@@ -240,14 +240,28 @@ export class OsmCity {
   alleyMat() { // Tokyo back-street asphalt between blocks (darker, patched)
     const m = this.roadMat.clone(); m.color = new THREE.Color(this.build.night ? 0x4a4a50 : 0x7a7670); m.onBeforeCompile = this.roadMat.onBeforeCompile; m.customProgramCacheKey = this.roadMat.customProgramCacheKey; return m;
   }
-  sandMat() { // Dubai: wind-blown sand / landscaping beds between plots
-    const [c, x] = mkCanvas(512, 512), r = this.rng;
-    x.fillStyle = '#c9a272'; x.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 9000; i++) { const v = 150 + r() * 70 | 0; x.fillStyle = `rgba(${v + 40},${v + 10},${v - 40},${0.25 + r() * 0.3})`; x.fillRect(r() * 512, r() * 512, 1 + r() * 2, 1 + r() * 2); }
-    x.strokeStyle = 'rgba(120,90,55,0.18)'; x.lineWidth = 3;
-    for (let k = 0; k < 14; k++) { x.beginPath(); const y = r() * 512; x.moveTo(0, y); for (let xx = 0; xx <= 512; xx += 32) x.lineTo(xx, y + Math.sin(xx * 0.02 + k) * 10); x.stroke(); }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-    return new THREE.MeshStandardMaterial({ map: t, color: 0xe0c8a8, roughness: 1 });
+  lawnTex(size = 512, stripes = true) { // CP7: irrigated, mown lawn (Dubai landscaping, Tokyo parks)
+    const [c, x] = mkCanvas(size, size), r = this.rng, night = this.build.night;
+    x.fillStyle = night ? '#1f2c1d' : '#587231'; x.fillRect(0, 0, size, size);
+    if (stripes) for (let k = 0; k < 4; k++) { x.fillStyle = k % 2 ? 'rgba(255,255,210,0.035)' : 'rgba(0,30,0,0.04)'; x.fillRect(0, k * size / 4, size, size / 4); }
+    for (let i = 0; i < size * 30; i++) { const g = 90 + r() * 80 | 0; x.fillStyle = `rgba(${g * 0.55 | 0},${g},${g * 0.32 | 0},${0.18 + r() * 0.3})`; x.fillRect(r() * size, r() * size, 1, 1 + r() * 3); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(${60 + r() * 40},${70 + r() * 30},30,0.08)`; x.beginPath(); x.ellipse(r() * size, r() * size, 10 + r() * 30, 8 + r() * 20, r() * 3, 0, 6.28); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  sandMat() { // CP7 Dubai: landscaped plots, not desert. Irrigated lawn with irregular shrub beds and one limestone path per 40 m module
+    const S = 1024, [c, x] = mkCanvas(S, S), r = this.rng, px = S / 40; // 1 m = 25.6 px
+    const lawn = this.lawnTex(256, false).image; x.fillStyle = x.createPattern(lawn, 'repeat'); x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(${r() < 0.5 ? '40,60,20' : '120,130,60'},0.10)`; x.beginPath(); x.ellipse(r() * S, r() * S, 40 + r() * 120, 30 + r() * 90, r() * 3, 0, 6.28); x.fill(); } // irrigation patchiness
+    const pave = (x0, y0, w, h) => { x.fillStyle = '#d3c4a6'; x.fillRect(x0, y0, w, h); x.strokeStyle = 'rgba(90,75,55,0.3)'; x.lineWidth = 1;
+      for (let yy = y0; yy < y0 + h; yy += px * 0.6) { x.beginPath(); x.moveTo(x0, yy); x.lineTo(x0 + w, yy); x.stroke(); }
+      for (let xx = x0; xx < x0 + w; xx += px * 0.6) { x.beginPath(); x.moveTo(xx, y0); x.lineTo(xx, y0 + h); x.stroke(); } };
+    pave(0, px * 17, S, px * 1.8);
+    // shrub / ground-cover beds: organic blobs of dark foliage with a few bougainvillea flowers
+    for (let k = 0; k < 7; k++) { const cx = r() * S, cy = (r() < 0.5 ? px * 4 + r() * px * 10 : px * 22 + r() * px * 14), rr = px * (1.5 + r() * 2.5);
+      x.fillStyle = '#4a3a28'; x.beginPath(); x.ellipse(cx, cy, rr * 1.6, rr, r() * 3, 0, 6.28); x.fill();
+      for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = Math.sqrt(r()) * rr * 0.9; x.fillStyle = r() < 0.12 ? `hsl(${320 + r() * 25},65%,${50 + r() * 12}%)` : `hsl(${90 + r() * 35},40%,${16 + r() * 14}%)`; x.beginPath(); x.arc(cx + Math.cos(a) * d * 1.6, cy + Math.sin(a) * d, 4 + r() * 6, 0, 6.28); x.fill(); } }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(3.2 / 40, 3.2 / 40);
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, color: 0xe8ead8 });
   }
   buildRoads() {
     const R = [], C = newArr(), W = newArr(), Y = newArr(), SW = newArr();
@@ -634,6 +648,7 @@ export class OsmCity {
   }
   update(dt, focus, cars) {
     if (this.haze && focus) this.haze.position.set(focus.x, 0, focus.z);
+    this.updateTrees(focus);
     if ((this._sigT = (this._sigT || 0) + dt) > 0.25) { this._sigT = 0; this.updateSignals(); }
     this.updatePeds(dt, focus, cars || []);
     if (this.assets.screens && (this.screenTimer = (this.screenTimer || 0) + dt) > 1 / 12) { this.screenTimer = 0; this.assets.screens.draw(this.time); }
@@ -712,13 +727,19 @@ export class OsmCity {
       quadT(this.geo.trim, [ax, h, az], [bx, h, bz], [bx, h + 0.9, bz], [ax, h + 0.9, az], [nx, 0, nz], [0, 0], [L / 4, 0], [L / 4, 0.25], [0, 0.25], [0.9, 0.9, 0.9]);
       quadT(this.geo.trim, [ax - nx * 0.25, h + 0.9, az - nz * 0.25], [ax, h + 0.9, az], [bx, h + 0.9, bz], [bx - nx * 0.25, h + 0.9, bz - nz * 0.25], [0, 1, 0], [0, 0], [1, 0], [1, 0.1], [0, 0.1], [0.9, 0.9, 0.9]);
     }
+    // CP7: tower crowns (Dubai) — slender vertical fins around the roof edge, the way Downtown towers finish their tops
+    if (!this.driveLeft && h > 55) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, ax = p[j * 2], az = p[j * 2 + 1], bx = p[i * 2], bz = p[i * 2 + 1], L = Math.hypot(bx - ax, bz - az); if (L < 3) continue;
+      const fh = 3 + Math.min(8, h * 0.04); for (let t = 1; t < L - 0.5; t += 4) { const fx = ax + (bx - ax) * t / L, fz = az + (bz - az) * t / L; box(this.geo.trim, fx - 0.12, h + 0.9, fz - 0.12, fx + 0.12, h + 0.9 + fh, fz + 0.12); }
+    }
     if (area < 80) return;
     const k = Math.min(6, 1 + Math.floor(area / 250));
     for (let i = 0; i < k; i++) {
       const x = bb.minx + (0.2 + 0.6 * r()) * (bb.maxx - bb.minx), z = bb.minz + (0.2 + 0.6 * r()) * (bb.maxz - bb.minz);
       if (!pointInPoly(x, z, p)) continue;
       const t = r();
-      if (t < 0.45) { const w = 1 + r() * 1.4; box(this.geo.trim, x - w, h, z - 0.6, x + w, h + 1.2 + r() * 0.6, z + 0.6); } // AC / plant
+      if (t < 0.3) { const w = 1 + r() * 1.4; box(this.geo.trim, x - w, h, z - 0.6, x + w, h + 1.2 + r() * 0.6, z + 0.6); box(this.geo.trim, x - w * 0.8, h + 1.2, z - 0.45, x + w * 0.8, h + 1.45, z + 0.45); } // plant room
+      else if (t < 0.45) { const nU = 2 + ((r() * 2) | 0), ax = r() < 0.5; for (let u = 0; u < nU; u++) { const ox = ax ? u * 1.1 : 0, oz = ax ? 0 : u * 1.1; box(this.geo.trim, x + ox - 0.45, h + 0.15, z + oz - 0.4, x + ox + 0.45, h + 0.85, z + oz + 0.4); box(this.geo.trim, x + ox - 0.3, h + 0.85, z + oz - 0.3, x + ox + 0.3, h + 0.92, z + oz + 0.3); } } // row of AC condensers with fan tops
       else if (t < 0.65 && this.driveLeft) { // rooftop water tank on legs (Tokyo)
         box(this.geo.trim, x - 1.1, h + 1.2, z - 1.1, x + 1.1, h + 3.2, z + 1.1);
         for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(this.geo.trim, x + dx - 0.08, h, z + dz - 0.08, x + dx + 0.08, h + 1.2, z + dz + 0.08);
@@ -1083,13 +1104,20 @@ export class OsmCity {
   // ------------------------------------------------------------- signage
   buildSigns() {
     const r = this.rng, b = this.build, tokyo = this.driveLeft, A = this.assets;
-    const S = newArr(), BB = newArr(), SC = newArr(), LB = newArr();
+    const S = newArr(), BB = newArr(), SC = newArr(), LB = newArr(), GL = newArr();
     let boards = 0;
+    // CP7 phone neon glow (no bloom pass on phones): a soft additive halo quad behind every lit sign, tinted per sign
+    const glowOn = b.night && !!(this.quality && this.quality.direct);
+    const neon = [[1, 0.25, 0.55], [0.25, 0.85, 1], [1, 0.75, 0.25], [1, 0.95, 0.9], [0.7, 0.4, 1], [1, 0.35, 0.25]];
+    const glow = (P, n, k = 1.7, push = 0.06) => { if (!glowOn) return; const c = [0, 1, 2].map((i) => (P[0][i] + P[1][i] + P[2][i] + P[3][i]) / 4), col = neon[(r() * neon.length) | 0].map((v) => v * (0.75 + r() * 0.25));
+      const Q = P.map((p) => [c[0] + (p[0] - c[0]) * k + n[0] * push, c[1] + (p[1] - c[1]) * (1 + (k - 1) * 0.8) + n[1] * push, c[2] + (p[2] - c[2]) * k + n[2] * push]);
+      quadT(GL, Q[0], Q[1], Q[2], Q[3], n, [0, 0], [1, 0], [1, 1], [0, 1], col); };
     const blade = (f, t, y0, w, h, cell) => { // plane perpendicular to the facade, sticking out over the pavement
       const u0 = (cell % JP_SIGN_COLS) / JP_SIGN_COLS, v1 = 1 - Math.floor(cell / JP_SIGN_COLS) / JP_SIGN_ROWS, v0 = v1 - 1 / JP_SIGN_ROWS, u1 = u0 + 1 / JP_SIGN_COLS;
       const dx = (f.bx - f.ax) / f.L, dz = (f.bz - f.az) / f.L, px = f.ax + dx * t, pz = f.az + dz * t;
       const a = [px + f.nx * 0.3, pz + f.nz * 0.3], c = [px + f.nx * (0.3 + w), pz + f.nz * (0.3 + w)];
       quadT(S, [a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y0 + h, c[1]], [a[0], y0 + h, a[1]], [dx, 0, dz], [u0, v0], [u1, v0], [u1, v1], [u0, v1], [1, 1, 1]);
+      glow([[a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y0 + h, c[1]], [a[0], y0 + h, a[1]]], [dx, 0, dz], 1.45, -0.02);
       quadT(S, [c[0], y0, c[1]], [a[0], y0, a[1]], [a[0], y0 + h, a[1]], [c[0], y0 + h, c[1]], [-dx, 0, -dz], [u0, v0], [u1, v0], [u1, v1], [u0, v1], [1, 1, 1]);
       box(this.geo.trim, px + f.nx * 0.05 - 0.05, y0 + h - 0.1, pz + f.nz * 0.05 - 0.05, px + f.nx * (0.35 + w) + 0.05, y0 + h + 0.05, pz + f.nz * (0.35 + w) + 0.05);
     };
@@ -1098,6 +1126,7 @@ export class OsmCity {
       const p0 = [f.ax + dx * t0 + ox, f.az + dz * t0 + oz], p1 = [f.ax + dx * t1 + ox, f.az + dz * t1 + oz];
       // facade edges run a->b with the outward normal on the right; text must read left->right from outside
       quadT(arr, [p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], [f.nx, 0, f.nz], [uv[0], uv[1]], [uv[2], uv[1]], [uv[2], uv[3]], [uv[0], uv[3]], [1, 1, 1]);
+      if (arr !== SC) glow([[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]]], [f.nx, 0, f.nz], arr === BB ? 1.25 : 1.6, -off * 0.6);
     };
     const screens = [];
     for (const f of this.facadeEdges) {
@@ -1140,6 +1169,12 @@ export class OsmCity {
       this.root.add(new THREE.Mesh(toGeo(LB), b.night ? new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(kk, kk, kk) }) : new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.3, roughness: 0.5 })));
     }
     if (BB.pos.length) { const kb = b.night ? 1.9 : 1.0; this.root.add(new THREE.Mesh(toGeo(BB), new THREE.MeshBasicMaterial({ map: A.billboards, color: new THREE.Color(kb, kb, kb) }))); }
+    if (GL.pos.length) {
+      const [gc, gx] = mkCanvas(64, 64), gg = gx.createRadialGradient(32, 32, 2, 32, 32, 32); gg.addColorStop(0, 'rgba(255,255,255,0.9)'); gg.addColorStop(0.35, 'rgba(255,255,255,0.45)'); gg.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = gg; gx.fillRect(0, 0, 64, 64);
+      const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
+      const gm = new THREE.Mesh(toGeo(GL), new THREE.MeshBasicMaterial({ map: gt, vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }));
+      gm.renderOrder = 5; gm.name = 'neonGlow'; this.root.add(gm);
+    }
     if (SC.pos.length) { const ks = b.night ? 2.2 : 1.2; this.root.add(new THREE.Mesh(toGeo(SC), new THREE.MeshBasicMaterial({ map: A.screens.tex, color: new THREE.Color(ks, ks, ks) }))); this.screenTimer = 0; }
   }
   inJunction(x, z, pad = 0) {
@@ -1155,72 +1190,113 @@ export class OsmCity {
   }
   foliageTex(kind) {
     const r = this.rng;
-    if (kind === 'leaf') { // dense broadleaf cluster card (zelkova / ginkgo street trees)
+    if (kind === 'leaf') { // CP7: broadleaf cluster card (zelkova / plane tree): several sub-clumps, feathered so the card edge never shows
       const [c, x] = mkCanvas(256, 256);
-      for (let i = 0; i < 520; i++) {
-        const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6) * 112, px = 128 + Math.cos(a) * d, py = 128 + Math.sin(a) * d * 0.9;
-        const v = 0.55 + r() * 0.45, hue = 85 + r() * 40;
-        x.fillStyle = `hsl(${hue},${40 + r() * 25}%,${(18 + 26 * v) * (1 - d / 300)}%)`;
-        x.save(); x.translate(px, py); x.rotate(r() * 6.28); x.beginPath(); x.ellipse(0, 0, 7 + r() * 5, 3.5 + r() * 2, 0, 0, Math.PI * 2); x.fill(); x.restore();
+      const clumps = []; for (let k = 0; k < 6; k++) { const a = r() * 6.28, d = 20 + r() * 50; clumps.push([128 + Math.cos(a) * d, 120 + Math.sin(a) * d * 0.8, 34 + r() * 22]); } clumps.push([128, 118, 52]);
+      for (let i = 0; i < 900; i++) {
+        const [cx, cy, cr] = clumps[(r() * clumps.length) | 0], a = r() * 6.28, d = Math.pow(r(), 0.7) * cr, px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d;
+        if (Math.hypot(px - 128, py - 128) > 112) continue;
+        const v = 0.45 + r() * 0.55, shade = (py - 60) / 200; // lighter on top, darker underneath
+        x.fillStyle = `hsl(${88 + r() * 34},${38 + r() * 26}%,${Math.max(8, (16 + 30 * v) * (1 - shade * 0.45))}%)`;
+        x.save(); x.translate(px, py); x.rotate(r() * 6.28); x.beginPath(); x.ellipse(0, 0, 5 + r() * 4, 2.6 + r() * 1.6, 0, 0, Math.PI * 2); x.fill(); x.restore();
       }
-      x.strokeStyle = 'rgba(60,45,30,0.9)'; x.lineWidth = 3; for (let k = 0; k < 5; k++) { x.beginPath(); x.moveTo(128, 250); x.quadraticCurveTo(128 + (r() - 0.5) * 60, 160, 128 + (r() - 0.5) * 200, 60 + r() * 80); x.stroke(); }
+      x.strokeStyle = 'rgba(58,44,30,0.85)'; x.lineWidth = 2.4; for (let k = 0; k < 6; k++) { x.beginPath(); x.moveTo(128, 250); x.quadraticCurveTo(128 + (r() - 0.5) * 50, 170, 128 + (r() - 0.5) * 150, 80 + r() * 70); x.stroke(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    }
+    if (kind === 'palmFar' || kind === 'treeFar') { // CP7: far impostor: whole tree painted on one card
+      const [c, x] = mkCanvas(128, 256); const palm = kind === 'palmFar';
+      x.strokeStyle = palm ? '#7d6a50' : '#4a3a2c'; x.lineWidth = palm ? 7 : 8; x.beginPath(); x.moveTo(64, 256); x.quadraticCurveTo(palm ? 70 : 64, 150, palm ? 70 : 64, palm ? 70 : 120); x.stroke();
+      if (palm) { for (let k = 0; k < 18; k++) { const a = -Math.PI / 2 + (k / 17 - 0.5) * 3.6 + (r() - 0.5) * 0.2, L = 46 + r() * 14; x.strokeStyle = `hsl(${78 + r() * 20},${32 + r() * 16}%,${22 + r() * 12}%)`; x.lineWidth = 9; x.beginPath(); x.moveTo(70, 70); x.quadraticCurveTo(70 + Math.cos(a) * L * 0.6, 70 + Math.sin(a) * L * 0.6 - 10, 70 + Math.cos(a) * L, 70 + Math.sin(a) * L + 22); x.stroke(); } }
+      else { for (let i = 0; i < 700; i++) { const a = r() * 6.28, d = Math.pow(r(), 0.6) * 52; x.fillStyle = `hsl(${90 + r() * 30},${36 + r() * 20}%,${14 + r() * 22}%)`; x.beginPath(); x.ellipse(64 + Math.cos(a) * d, 92 + Math.sin(a) * d * 0.85, 6, 4, r() * 3, 0, 6.28); x.fill(); } }
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
     }
-    // palm frond: rib with drooping leaflets on both sides
-    const [c, x] = mkCanvas(128, 512);
-    x.strokeStyle = '#6b6a3a'; x.lineWidth = 5; x.beginPath(); x.moveTo(64, 512); x.lineTo(64, 0); x.stroke();
-    for (let y = 500; y > 8; y -= 7) {
-      const len = 58 * Math.sin(Math.PI * (1 - y / 512) * 0.95 + 0.1), sh = 30 + r() * 15;
-      for (const sd of [-1, 1]) { x.strokeStyle = `hsl(${80 + r() * 25},${35 + r() * 20}%,${22 + r() * 16}%)`; x.lineWidth = 3.2; x.beginPath(); x.moveTo(64, y); x.quadraticCurveTo(64 + sd * len * 0.6, y - 6, 64 + sd * len, y - sh * 0.4 + 18); x.stroke(); }
+    if (kind === 'palmBark') { // date-palm trunk: diamond pattern of old leaf bases
+      const [c, x] = mkCanvas(64, 256); x.fillStyle = '#7a6448'; x.fillRect(0, 0, 64, 256);
+      for (let y = 0; y < 256; y += 16) for (let k = 0; k < 4; k++) { const ox = k * 16 + ((y / 16) % 2) * 8; x.fillStyle = `hsl(30,${22 + r() * 12}%,${26 + r() * 14}%)`; x.beginPath(); x.moveTo(ox, y + 8); x.lineTo(ox + 8, y); x.lineTo(ox + 16, y + 8); x.lineTo(ox + 8, y + 16); x.closePath(); x.fill(); x.strokeStyle = 'rgba(30,20,10,0.6)'; x.lineWidth = 1.5; x.stroke(); }
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    // CP7 palm frond: solid rib with broad, overlapping leaflets (reads as a leaf, not a wire brush)
+    const [c, x] = mkCanvas(128, 512);
+    for (let y = 504; y > 10; y -= 5) {
+      const len = 60 * Math.sin(Math.PI * (1 - y / 512) * 0.92 + 0.12), sh = 26 + r() * 12;
+      for (const sd of [-1, 1]) { const l = 22 + r() * 16; x.fillStyle = `hsl(${76 + r() * 24},${34 + r() * 18}%,${l}%)`; x.beginPath(); x.moveTo(64, y + 3); x.quadraticCurveTo(64 + sd * len * 0.55, y - 8, 64 + sd * len, y - sh * 0.35 + 20); x.quadraticCurveTo(64 + sd * len * 0.5, y + 2, 64, y - 3); x.closePath(); x.fill(); }
+    }
+    x.strokeStyle = '#8a8350'; x.lineWidth = 4; x.beginPath(); x.moveTo(64, 512); x.lineTo(64, 4); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   buildTrees(treePts, palmPts) {
-    const r = this.rng, night = this.build.night;
-    const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.95 });
+    const r = this.rng, night = this.build.night, phone = !!(this.quality && this.quality.direct);
+    const a2c = !!(this.quality && this.quality.direct); // phones render with MSAA: alpha-to-coverage gives soft leaf edges
+    const sets = [];
     const M = [];
     for (const [x, z] of treePts) { M.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), new THREE.Vector3(1, 1, 1).multiplyScalar(0.85 + r() * 0.45))); this.poles.push({ x, z, r: 0.25 }); }
     if (M.length) {
-      // trunk + 4 limbs
+      const barkMat = new THREE.MeshStandardMaterial({ color: 0x5a4a3a, roughness: 0.95 });
       const parts = [new THREE.CylinderGeometry(0.11, 0.2, 3.4, 8).translate(0, 1.7, 0)];
       for (let k = 0; k < 4; k++) { const g = new THREE.CylinderGeometry(0.04, 0.09, 2.2, 5).translate(0, 1.1, 0).rotateZ(0.55 + r() * 0.3).rotateY(k * 1.57 + r() * 0.4).translate(0, 3.0, 0); parts.push(g); }
       const trunk = mergeGeos(parts); trunk.computeVertexNormals();
-      // crown: ~26 crossed leaf cards distributed over an ellipsoid shell
       const cards = [];
-      for (let k = 0; k < 26; k++) {
-        const u = r() * Math.PI * 2, v = Math.acos(1 - r() * 1.6), rad = 1.5 + r() * 0.6;
+      for (let k = 0; k < 34; k++) {
+        const u = r() * Math.PI * 2, v = Math.acos(1 - r() * 1.6), rad = 1.4 + r() * 0.7;
         const cx = Math.sin(v) * Math.cos(u) * rad * 1.2, cy = 4.6 + Math.cos(v) * rad * 0.95, cz = Math.sin(v) * Math.sin(u) * rad * 1.2;
-        const g = new THREE.PlaneGeometry(2.0 + r() * 0.8, 2.0 + r() * 0.8);
+        const g = new THREE.PlaneGeometry(1.7 + r() * 0.7, 1.7 + r() * 0.7);
         g.rotateX((r() - 0.5) * 1.2).rotateY(r() * Math.PI).translate(cx, cy, cz);
-        // normals point outwards from crown centre: softer, rounder shading
         const n = g.attributes.normal, pp = g.attributes.position; for (let i = 0; i < n.count; i++) { const dx = pp.getX(i), dy = pp.getY(i) - 4.4, dz = pp.getZ(i), l = Math.hypot(dx, dy, dz) || 1; n.setXYZ(i, dx / l, dy / l, dz / l); }
         cards.push(g);
       }
       const crown = mergeGeos(cards, true);
-      const leafMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('leaf'), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.8, color: night ? 0x8a9a88 : 0xffffff });
-      const t1 = new THREE.InstancedMesh(trunk, barkMat, M.length), t2 = new THREE.InstancedMesh(crown, leafMat, M.length);
-      M.forEach((m, i) => { t1.setMatrixAt(i, m); t2.setMatrixAt(i, m); }); t1.castShadow = t2.castShadow = true; t2.receiveShadow = true; this.root.add(t1, t2);
-      // tree pit grates
+      const leafMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('leaf'), alphaTest: 0.5, alphaToCoverage: a2c, side: THREE.DoubleSide, roughness: 0.8, color: night ? 0x8a9a88 : 0xffffff });
+      const far = new THREE.PlaneGeometry(5.2, 7.4).translate(0, 3.7, 0), far2 = far.clone().rotateY(Math.PI / 2); const farG = mergeGeos([far, far2], true);
+      const farMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('treeFar'), alphaTest: 0.5, alphaToCoverage: a2c, side: THREE.DoubleSide, roughness: 0.9, color: night ? 0x8a9a88 : 0xffffff });
+      sets.push({ M, near: [[trunk, barkMat], [crown, leafMat]], far: [farG, farMat] });
       const pit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.3, 0.04, 1.3).translate(0, CURB_H + 0.01, 0), new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: 0.6, metalness: 0.5 }), M.length);
       M.forEach((m, i) => { const p = new THREE.Vector3().setFromMatrixPosition(m); pit.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, 0, p.z)); }); pit.receiveShadow = true; this.root.add(pit);
     }
     const P = [];
     for (const [x, z] of palmPts) { P.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * 6.28), new THREE.Vector3(1, 0.85 + r() * 0.4, 1))); this.poles.push({ x, z, r: 0.3 }); }
     if (P.length) {
-      // date palm trunk: stacked leaf-base rings (diamond texture via ridges)
-      const trunk = new THREE.CylinderGeometry(0.2, 0.3, 7, 10, 28); const tp = trunk.attributes.position; for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 3.5, ring = 1 + 0.1 * Math.abs(Math.sin(y * 7)); tp.setXYZ(i, tp.getX(i) * ring + Math.pow(y / 7, 2) * 0.45, y, tp.getZ(i) * ring); } trunk.computeVertexNormals();
-      const fr = []; const fg = new THREE.PlaneGeometry(1.5, 3.8, 1, 8); const fp = fg.attributes.position;
-      for (let i = 0; i < fp.count; i++) { const v = fp.getY(i) + 1.9; fp.setXYZ(i, fp.getX(i), -0.1 * v * v + 0.35 * v, v); }
-      for (let k = 0; k < 16; k++) { const tilt = k < 6 ? -0.65 : k < 12 ? -0.15 : 0.35; const g = fg.clone().rotateX(tilt + (r() - 0.5) * 0.2).rotateY(k * 2.4).translate(0.45, 7.0, 0); fr.push(g); }
-      // fibrous crown shaft / dates cluster
-      fr.push(new THREE.SphereGeometry(0.42, 8, 6).scale(1, 1.3, 1).translate(0.45, 6.9, 0));
+      // date palm: gently curved trunk with a leaf-base bark texture (cheap geometry), 20 arched, V-folded fronds
+      const trunk = new THREE.CylinderGeometry(0.22, 0.3, 7, 9, 7, true); const tp = trunk.attributes.position; for (let i = 0; i < tp.count; i++) { const y = tp.getY(i) + 3.5; tp.setXYZ(i, tp.getX(i) + Math.pow(y / 7, 2) * 0.45, y, tp.getZ(i)); } trunk.computeVertexNormals();
+      const bark = this.foliageTex('palmBark'); bark.repeat.set(2, 6);
+      const fr = []; const fg = new THREE.PlaneGeometry(1.7, 4.2, 2, 7); const fp = fg.attributes.position;
+      for (let i = 0; i < fp.count; i++) { const v = fp.getY(i) + 2.1, xx = fp.getX(i); fp.setXYZ(i, xx, -0.095 * v * v + 0.34 * v - Math.abs(xx) * 0.35, v); } // arch + V fold along the rib
+      for (let k = 0; k < 20; k++) { const tilt = k < 7 ? -0.7 : k < 14 ? -0.2 : 0.3; const g = fg.clone().rotateX(tilt + (r() - 0.5) * 0.2).rotateY(k * 2.4 + r() * 0.2).translate(0.45, 7.0, 0); fr.push(g); }
+      fr.push(new THREE.SphereGeometry(0.42, 7, 5).scale(1, 1.3, 1).translate(0.45, 6.9, 0));
       const crown = mergeGeos(fr, true); crown.computeVertexNormals();
-      const frondMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('frond'), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.75, color: night ? 0x9aa48a : 0xffffff });
-      const t1 = new THREE.InstancedMesh(trunk, new THREE.MeshStandardMaterial({ color: 0x8a7458, roughness: 1 }), P.length), t2 = new THREE.InstancedMesh(crown, frondMat, P.length);
-      P.forEach((m, i) => { t1.setMatrixAt(i, m); t2.setMatrixAt(i, m); }); t1.castShadow = t2.castShadow = true; this.root.add(t1, t2);
+      const frondMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('frond'), alphaTest: 0.45, alphaToCoverage: a2c, side: THREE.DoubleSide, roughness: 0.7, color: night ? 0x9aa48a : 0xffffff });
+      const far = new THREE.PlaneGeometry(6.4, 9.6).translate(0, 4.8, 0), far2 = far.clone().rotateY(Math.PI / 2); const farG = mergeGeos([far, far2], true);
+      const farMat = new THREE.MeshStandardMaterial({ map: this.foliageTex('palmFar'), alphaTest: 0.45, alphaToCoverage: a2c, side: THREE.DoubleSide, roughness: 0.85, color: night ? 0x9aa48a : 0xffffff });
+      sets.push({ M: P, near: [[trunk, new THREE.MeshStandardMaterial({ map: bark, color: 0xd8cbb4, roughness: 1 })], [crown, frondMat]], far: [farG, farMat] });
+    }
+    // CP7 tree LOD: full trees only for the nearest ones, crossed-card impostors further out, nothing past the fog
+    const capN = phone ? 140 : 320, capF = phone ? 700 : 1400;
+    this.treeLOD = sets.map((S) => {
+      S.pos = new Float32Array(S.M.length * 2); S.M.forEach((m, i) => { S.pos[i * 2] = m.elements[12]; S.pos[i * 2 + 1] = m.elements[14]; });
+      S.nearIM = S.near.map(([g, mat], j) => { const im = new THREE.InstancedMesh(g, mat, Math.min(capN, S.M.length)); im.count = 0; im.castShadow = true; im.receiveShadow = j === 1; im.frustumCulled = false; this.root.add(im); return im; });
+      S.farIM = new THREE.InstancedMesh(S.far[0], S.far[1], Math.min(capF, S.M.length)); S.farIM.count = 0; S.farIM.frustumCulled = false; S.farIM.castShadow = false; this.root.add(S.farIM);
+      S.capN = capN; S.capF = capF; S.idx = new Uint32Array(S.M.length); S.d2 = new Float32Array(S.M.length); return S;
+    });
+    this.treeR = phone ? [70, 330] : [110, 520];
+  }
+  updateTrees(focus, force) {
+    if (!this.treeLOD || !focus) return;
+    const fx = focus.x, fz = focus.z;
+    if (!force && this._trX !== undefined && Math.hypot(fx - this._trX, fz - this._trZ) < 6) return;
+    this._trX = fx; this._trZ = fz;
+    const [rn, rf] = this.treeR, rn2 = rn * rn, rf2 = rf * rf;
+    for (const S of this.treeLOD) {
+      let n = 0; const N = S.M.length;
+      for (let i = 0; i < N; i++) { const dx = S.pos[i * 2] - fx, dz = S.pos[i * 2 + 1] - fz, d = dx * dx + dz * dz; if (d < rf2) { S.d2[n] = d; S.idx[n++] = i; } }
+      const order = Array.from(S.idx.subarray(0, n)).map((i, k) => [S.d2[k], i]).sort((a, b) => a[0] - b[0]);
+      let nn = 0, nf = 0;
+      for (const [d, i] of order) {
+        if (d < rn2 && nn < S.capN) { for (const im of S.nearIM) im.setMatrixAt(nn, S.M[i]); nn++; }
+        else if (nf < S.capF) { S.farIM.setMatrixAt(nf++, S.M[i]); }
+      }
+      for (const im of S.nearIM) { im.count = nn; im.instanceMatrix.needsUpdate = true; }
+      S.farIM.count = nf; S.farIM.instanceMatrix.needsUpdate = true;
     }
   }
-
   // ------------------------------------------------------------- objectives
   placeObjectives() {
     const sf = this.nearestEdge(...this.data.safe);

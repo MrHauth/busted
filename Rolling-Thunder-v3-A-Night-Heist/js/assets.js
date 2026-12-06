@@ -3,8 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { mulberry32 } from './util.js?v=cp6';
-import { ASSET_Q } from './config.js?v=cp6';
+import { mulberry32 } from './util.js?v=cp7';
+import { ASSET_Q } from './config.js?v=cp7';
 
 export class Assets {
   constructor(renderer) {
@@ -251,38 +251,57 @@ function makeStorefrontRow(rng, build) {
     ex.font = x.font; ex.textAlign = 'center'; ex.textBaseline = 'middle';
     ex.shadowColor = sc; ex.shadowBlur = 10; ex.fillStyle = sc; ex.globalAlpha = 0.85; ex.fillText(nm, (x0 + x1) / 2, fasciaH / 2); ex.shadowBlur = 0; ex.globalAlpha = 1;
     rx.fillStyle = 'rgb(0,120,40)'; rx.fillRect(x0 + 8, 10, x1 - x0 - 16, fasciaH - 20);
-    // interior seen through the glass
-    const lit = rng() < 0.85, warm = rng() < 0.55;
+    // CP7 interior seen through the glass: a one-point-perspective room (floor, ceiling, side walls, back wall) so the shop has
+    // depth, furnished by type: shelved store, cafe, boutique, or closed with the shutter half down
+    const lit = rng() < 0.88, warm = rng() < 0.55, type = ['store', 'store', 'cafe', 'boutique', 'cafe', 'store', 'boutique', 'closed'][(rng() * 8) | 0];
     const doorW = 1.0 * ppm, dx0 = rng() < 0.5 ? x0 + 16 : x1 - 16 - doorW;
-    const back = warm ? [92, 70, 52] : [70, 80, 92];
-    x.fillStyle = `rgb(${back[0] * 0.35 | 0},${back[1] * 0.35 | 0},${back[2] * 0.35 | 0})`; x.fillRect(x0, wy, x1 - x0, wh);
     const L = (k) => (night ? 1 : 0.35) * k; // emissive scale: soft at night, faint by day
-    if (lit) {
-      const g = ex.createLinearGradient(0, wy, 0, wb);
-      const top = warm ? [255, 208, 150] : [215, 232, 255];
-      g.addColorStop(0, `rgb(${top[0] * L(0.62) | 0},${top[1] * L(0.62) | 0},${top[2] * L(0.62) | 0})`);
-      g.addColorStop(0.55, `rgb(${top[0] * L(0.32) | 0},${top[1] * L(0.32) | 0},${top[2] * L(0.32) | 0})`);
-      g.addColorStop(1, `rgb(${top[0] * L(0.18) | 0},${top[1] * L(0.18) | 0},${top[2] * L(0.18) | 0})`);
+    const top = warm ? [255, 206, 150] : [220, 234, 255];
+    const vpx = x0 + (x1 - x0) * (0.35 + rng() * 0.3), vpy = wy + wh * 0.42, bw = (x1 - x0) * 0.42, bh = wh * 0.46; // back wall rect around the vanishing point
+    const bx0 = vpx - bw / 2, bx1 = vpx + bw / 2, by0 = vpy - bh * 0.45, by1 = vpy + bh * 0.55;
+    const wall = warm ? [120, 92, 70] : [96, 108, 122], floorC = type === 'cafe' ? [96, 70, 50] : [150, 150, 146];
+    const poly = (C, pts, fill) => { C.fillStyle = fill; C.beginPath(); pts.forEach(([px, py], i) => (i ? C.lineTo(px, py) : C.moveTo(px, py))); C.closePath(); C.fill(); };
+    const rgb = (c, k) => `rgb(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0})`;
+    x.save(); x.beginPath(); x.rect(x0, wy, x1 - x0, wh); x.clip(); ex.save(); ex.beginPath(); ex.rect(x0, wy, x1 - x0, wh); ex.clip();
+    poly(x, [[x0, wb], [x1, wb], [bx1, by1], [bx0, by1]], rgb(floorC, 0.55)); // floor
+    poly(x, [[x0, wy], [x1, wy], [bx1, by0], [bx0, by0]], rgb(wall, 0.42)); // ceiling
+    poly(x, [[x0, wy], [bx0, by0], [bx0, by1], [x0, wb]], rgb(wall, 0.5)); poly(x, [[x1, wy], [bx1, by0], [bx1, by1], [x1, wb]], rgb(wall, 0.46));
+    x.fillStyle = rgb(wall, 0.62); x.fillRect(bx0, by0, bw, by1 - by0);
+    for (let k = 1; k < 6; k++) { const t = k / 6; x.strokeStyle = 'rgba(0,0,0,0.12)'; x.lineWidth = 1; x.beginPath(); x.moveTo(x0 + (bx0 - x0) * t, wb + (by1 - wb) * t); x.lineTo(x1 + (bx1 - x1) * t, wb + (by1 - wb) * t); x.stroke(); } // floor tile lines
+    if (lit && type !== 'closed') {
+      const g = ex.createLinearGradient(0, wy, 0, wb); g.addColorStop(0, rgb(top, L(0.55))); g.addColorStop(0.5, rgb(top, L(0.3))); g.addColorStop(1, rgb(top, L(0.2)));
       ex.fillStyle = g; ex.fillRect(x0, wy, x1 - x0, wh);
-      // ceiling light panels
-      for (let k = 0; k < 4; k++) { ex.fillStyle = `rgba(255,255,245,${L(0.9)})`; ex.fillRect(x0 + 20 + k * (x1 - x0 - 40) / 4, wy + 8, (x1 - x0) / 6, 6); }
+      for (let k = 0; k < 3; k++) { const t = 0.15 + k * 0.3, ly = wy + (by0 - wy) * t, lx0 = x0 + (bx0 - x0) * t + 10, lx1 = x1 + (bx1 - x1) * t - 10; // ceiling light rows receding
+        for (const C of [x, ex]) { C.fillStyle = `rgba(255,252,240,${C === x ? 0.9 : L(0.95)})`; C.fillRect(lx0 + (lx1 - lx0) * 0.15, ly, (lx1 - lx0) * 0.7, Math.max(2, 7 * (1 - t))); } }
     }
-    // shelves / racks / counters with coloured goods
-    const rows = 2 + ((rng() * 3) | 0);
-    for (let k = 0; k < rows; k++) {
-      const sy = wy + wh * (0.3 + k * 0.17);
-      x.fillStyle = '#2c2c30'; x.fillRect(x0 + 6, sy, x1 - x0 - 12, 5);
-      for (let q = x0 + 10; q < x1 - 14; q += 9 + rng() * 10) {
-        const gc = `hsl(${(rng() * 360) | 0},${50 + rng() * 40}%,${35 + rng() * 30}%)`, gh = 10 + rng() * 22;
-        x.fillStyle = gc; x.fillRect(q, sy - gh, 6 + rng() * 6, gh);
-        if (lit) { ex.fillStyle = gc; ex.globalAlpha = L(0.14); ex.fillRect(q, sy - gh, 6, gh); ex.globalAlpha = 1; }
-      }
+    const goods = (gx0, gy, gw, gh, C2) => { for (let q = gx0; q < gx0 + gw - 4; q += 5 + rng() * 6) { const gc = `hsl(${(rng() * 360) | 0},${45 + rng() * 40}%,${40 + rng() * 25}%)`, h2 = gh * (0.5 + rng() * 0.5); x.fillStyle = gc; x.fillRect(q, gy - h2, 4 + rng() * 3, h2); if (C2) { ex.fillStyle = gc; ex.globalAlpha = L(0.12); ex.fillRect(q, gy - h2, 4, h2); ex.globalAlpha = 1; } } };
+    if (type === 'store') { // shelving units receding toward the back wall, goods on 4 levels; back wall chillers
+      for (let k = 0; k < 4; k++) { const sy = by0 + (by1 - by0) * (0.2 + k * 0.22); x.fillStyle = '#d8d8d4'; x.fillRect(bx0 + 4, sy, bw - 8, 3); goods(bx0 + 6, sy, bw - 12, (by1 - by0) * 0.18, lit); }
+      for (const side of [0, 1]) { const ax = side ? x1 - 4 : x0 + 4, axb = side ? bx1 : bx0; for (let k = 0; k < 4; k++) { const t0 = k * 0.25, t1 = t0 + 0.22; const ya = wy + wh * 0.25, yb = wb - 6; const pa = [ax + (axb - ax) * t0, ya + (by0 + (by1 - by0) * 0.2 - ya) * t0], pb = [ax + (axb - ax) * t1, yb + (by1 - yb) * t1]; x.fillStyle = k % 2 ? '#3a3a3e' : '#46464b'; x.fillRect(Math.min(pa[0], pb[0]), pa[1], Math.abs(pb[0] - pa[0]), pb[1] - pa[1]); goods(Math.min(pa[0], pb[0]) + 2, pa[1] + (pb[1] - pa[1]) * 0.5, Math.abs(pb[0] - pa[0]) - 4, (pb[1] - pa[1]) * 0.35, lit); goods(Math.min(pa[0], pb[0]) + 2, pb[1] - 4, Math.abs(pb[0] - pa[0]) - 4, (pb[1] - pa[1]) * 0.35, lit); } }
+      // checkout counter in front
+      x.fillStyle = '#2a2a2e'; x.fillRect(x0 + (x1 - x0) * 0.08, wb - wh * 0.2, (x1 - x0) * 0.3, wh * 0.2); x.fillStyle = '#e4e4e0'; x.fillRect(x0 + (x1 - x0) * 0.08, wb - wh * 0.2, (x1 - x0) * 0.3, 4);
+    } else if (type === 'cafe') { // counter with espresso machine, pendant lamps, small round tables
+      x.fillStyle = '#3a2618'; x.fillRect(bx0, by1 - (by1 - by0) * 0.35, bw, (by1 - by0) * 0.35); x.fillStyle = '#b8b8bc'; x.fillRect(bx0 + bw * 0.6, by1 - (by1 - by0) * 0.55, bw * 0.18, (by1 - by0) * 0.2);
+      x.fillStyle = '#1a1410'; for (let k = 0; k < 5; k++) x.fillRect(bx0 + 6 + k * bw / 5, by0 + 6, bw / 7, (by1 - by0) * 0.25); // menu boards
+      for (let k = 0; k < 4; k++) { const px = x0 + (x1 - x0) * (0.15 + k * 0.23), py = wy + wh * (0.12 + rng() * 0.08); x.strokeStyle = '#111'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(px, wy); x.lineTo(px, py); x.stroke(); for (const C of lit ? [x, ex] : [x]) { C.fillStyle = C === x ? '#ffd9a0' : rgb([255, 200, 130], L(1)); C.beginPath(); C.arc(px, py + 6, 9, Math.PI, 0); C.fill(); } }
+      for (let k = 0; k < 3; k++) { const tx = x0 + (x1 - x0) * (0.18 + k * 0.3), ty = wb - wh * (0.18 + rng() * 0.06), tw = (x1 - x0) * 0.11; x.fillStyle = '#d8d2c4'; x.beginPath(); x.ellipse(tx, ty, tw, tw * 0.22, 0, 0, 6.28); x.fill(); x.fillStyle = '#222'; x.fillRect(tx - 2, ty, 4, wb - ty); }
+    } else if (type === 'boutique') { // clothes rails along the side walls, mannequins in the window, spot lights
+      for (const side of [0, 1]) { const ax = side ? x1 - 8 : x0 + 8, axb = side ? bx1 : bx0; for (let t = 0.05; t < 0.95; t += 0.06) { const px = ax + (axb - ax) * t, py0 = wy + wh * 0.3 + (by0 + (by1 - by0) * 0.25 - wy - wh * 0.3) * t, len = (wh * 0.35) * (1 - t * 0.55); x.fillStyle = `hsl(${(rng() * 360) | 0},${20 + rng() * 50}%,${25 + rng() * 45}%)`; x.fillRect(px - 3 * (1 - t * 0.5), py0, 6 * (1 - t * 0.5), len); } }
+      for (let k = 0; k < 2; k++) { const px = x0 + (x1 - x0) * (0.3 + k * 0.4), ph = wh * 0.62, py = wb - ph; x.fillStyle = '#e8e2d8'; x.beginPath(); x.arc(px, py + ph * 0.08, ph * 0.06, 0, 6.28); x.fill(); x.fillStyle = `hsl(${(rng() * 360) | 0},40%,${30 + rng() * 30}%)`; x.fillRect(px - ph * 0.1, py + ph * 0.16, ph * 0.2, ph * 0.45); x.fillStyle = '#888'; x.fillRect(px - 2, py + ph * 0.6, 4, ph * 0.4); }
+      if (lit) for (let k = 0; k < 5; k++) { const px = x0 + (x1 - x0) * (0.1 + k * 0.2); const g2 = ex.createRadialGradient(px, wy + 6, 0, px, wy + 6, wh * 0.5); g2.addColorStop(0, rgb([255, 240, 220], L(0.5))); g2.addColorStop(1, 'rgba(0,0,0,0)'); ex.fillStyle = g2; ex.fillRect(px - wh * 0.5, wy, wh, wh); }
+    } else { // closed: roller shutter pulled two-thirds down
+      const sh = wh * (0.55 + rng() * 0.3); x.fillStyle = '#7d8084'; x.fillRect(x0, wy, x1 - x0, sh); for (let yy = wy; yy < wy + sh; yy += 6) { x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(x0, yy, x1 - x0, 2); }
+      ex.fillStyle = '#000'; ex.fillRect(x0, wy, x1 - x0, sh);
     }
-    // shoppers / staff silhouettes
-    for (let k = 0; k < 1 + ((rng() * 3) | 0); k++) {
-      const px = x0 + 30 + rng() * (x1 - x0 - 60), ph = (1.55 + rng() * 0.3) * ppm * 0.9, py = wb - ph;
-      for (const C of lit ? [x, ex] : [x]) { C.fillStyle = C === x ? '#141416' : '#000'; C.beginPath(); C.arc(px, py + ph * 0.09, ph * 0.075, 0, Math.PI * 2); C.fill(); C.fillRect(px - ph * 0.11, py + ph * 0.18, ph * 0.22, ph * 0.5); C.fillRect(px - ph * 0.08, py + ph * 0.66, ph * 0.16, ph * 0.34); }
+    // people inside (not in closed shops), drawn with a bit of colour rather than pure silhouettes
+    if (type !== 'closed') for (let k = 0; k < 1 + ((rng() * 3) | 0); k++) {
+      const t = rng() * 0.6, px = x0 + 30 + rng() * (x1 - x0 - 60), ph = (1.6 + rng() * 0.25) * ppm * 0.9 * (1 - t * 0.5), py = wb - (wb - by1) * t - ph;
+      const cloth = `hsl(${(rng() * 360) | 0},${20 + rng() * 40}%,${18 + rng() * 25}%)`;
+      x.fillStyle = '#c9a888'; x.beginPath(); x.arc(px, py + ph * 0.09, ph * 0.07, 0, Math.PI * 2); x.fill(); x.fillStyle = '#1a1414'; x.beginPath(); x.arc(px, py + ph * 0.075, ph * 0.072, Math.PI, 0); x.fill();
+      x.fillStyle = cloth; x.fillRect(px - ph * 0.11, py + ph * 0.17, ph * 0.22, ph * 0.46); x.fillStyle = '#22252c'; x.fillRect(px - ph * 0.085, py + ph * 0.62, ph * 0.17, ph * 0.38);
+      if (lit) { ex.fillStyle = '#000'; ex.globalAlpha = 0.6; ex.fillRect(px - ph * 0.11, py + ph * 0.02, ph * 0.22, ph * 0.98); ex.globalAlpha = 1; }
     }
+    x.restore(); ex.restore();
     // glazing: reflection streaks + mullions + door
     x.fillStyle = 'rgba(200,220,255,0.08)'; for (let k = 0; k < 3; k++) { const sx = x0 + rng() * (x1 - x0); x.beginPath(); x.moveTo(sx, wy); x.lineTo(sx + 40, wy); x.lineTo(sx - 30, wb); x.lineTo(sx - 70, wb); x.fill(); }
     rx.fillStyle = 'rgb(0,14,30)'; rx.fillRect(x0, wy, x1 - x0, wh);

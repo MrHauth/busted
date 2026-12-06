@@ -1,18 +1,18 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { BUILDS, CAR_TYPES, CIVILIAN_TYPES, CIVILIAN_COLORS, getBuildId, getQuality, QUALITY, IS_PHONE, BUILD_VERSION } from './config.js?v=cp6';
-import { clamp, lerp, damp, wrapAngle, mulberry32, segAABB, fmtMoney, fmtTime } from './util.js?v=cp6';
-import { Assets } from './assets.js?v=cp6';
-import { OsmCity, circlePoly, segPoly } from './osmcity.js?v=cp6';
-import { Car, addLightBar } from './vehicle.js?v=cp6';
-import { TrafficDriver, PoliceDriver } from './ai.js?v=cp6';
-import { Particles, Skids, Rain } from './fx.js?v=cp6';
-import { Post } from './post.js?v=cp6';
-import { AudioFX } from './audio.js?v=cp6';
-import { Breakables } from './breakables.js?v=cp6';
-import { Cockpit } from './cockpit.js?v=cp6';
-import { Walker } from './walker.js?v=cp6';
-import { HUD } from './hud.js?v=cp6';
+import { BUILDS, CAR_TYPES, CIVILIAN_TYPES, CIVILIAN_COLORS, getBuildId, getQuality, QUALITY, IS_PHONE, BUILD_VERSION } from './config.js?v=cp7';
+import { clamp, lerp, damp, wrapAngle, mulberry32, segAABB, fmtMoney, fmtTime } from './util.js?v=cp7';
+import { Assets } from './assets.js?v=cp7';
+import { OsmCity, circlePoly, segPoly } from './osmcity.js?v=cp7';
+import { Car, addLightBar } from './vehicle.js?v=cp7';
+import { TrafficDriver, PoliceDriver } from './ai.js?v=cp7';
+import { Particles, Skids, Rain } from './fx.js?v=cp7';
+import { Post } from './post.js?v=cp7';
+import { AudioFX } from './audio.js?v=cp7';
+import { Breakables } from './breakables.js?v=cp7';
+import { Cockpit } from './cockpit.js?v=cp7';
+import { Walker } from './walker.js?v=cp7';
+import { HUD } from './hud.js?v=cp7';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const COPS_BY_HEAT = [0, 2, 3, 4, 6, 8];
@@ -43,6 +43,7 @@ class Game {
     document.querySelectorAll('.buildVer').forEach((e) => (e.textContent = BUILD_VERSION));
     this.hud = new HUD(this.build);
     this.audio = new AudioFX(this.buildId, this.build.wet > 0);
+    if (IS_PHONE) document.body.classList.add('phone');
     this.bindInput();
     this.bindUI();
     this.load();
@@ -215,7 +216,7 @@ class Game {
   makeSpec(typeKey, kind) {
     const H = this.build.handling, T = CAR_TYPES[typeKey];
     const s = { accel: H.accel * T.accel, top: H.top * T.top, brake: H.brake, grip: H.grip * T.grip, driftGrip: H.driftGrip, steer: H.steer, oversteer: H.oversteer, mass: T.mass * (kind === 'player' ? H.mass / 1.2 : 1), nitroBoost: kind === 'player' && H.nitro ? H.nitroBoost : 1 };
-    if (kind === 'police') { s.accel = H.accel * 1.02; s.top = H.top * 0.97; s.grip = Math.max(9, H.grip); s.driftGrip = 4; s.oversteer = 0.8; s.steer = 1.05; }
+    if (kind === 'police') { s.accel = H.accel * 1.1; s.top = H.top * 0.99; s.grip = Math.max(9, H.grip); s.driftGrip = 4; s.oversteer = 0.8; s.steer = 1.05; }
     return s;
   }
   // door decals: raycast the body once per model to find the side panel surface, then stick a textured plane on it
@@ -251,6 +252,7 @@ class Game {
     if (typeKey !== 'concept-car' && src) src.userData.compact = true; // AI-capable models: merged materials + far LOD
     const car = new Car(src, typeKey, this.makeSpec(typeKey, kind), { kind, color, headIntensity: b.night ? 6 : 2.5, tailIntensity: b.tailBase });
     car.id = this.nextId++;
+    if (b.night && (kind === 'player' || typeKey === 'concept-car')) for (const pm of car.paintMats) { pm.envMapIntensity = 2.4; if ('clearcoat' in pm) { pm.clearcoat = 1; pm.clearcoatRoughness = 0.04; } pm.color.offsetHSL(0, 0.05, 0.08); } // CP7: night paint picks up the city lights (no more black blob)
     if (this.qName === 'low' && kind !== 'player') car.body.traverse((o) => { if (o.isMesh) o.castShadow = false; }); // Low: AI cars use the contact blob only
     if (kind === 'police') { addLightBar(car); if (b.locale === 'tokyo') { car.strobe.blue.material.color.setRGB(8, 0.1, 0.12); car.strobe.blueC.setRGB(8, 0.1, 0.12); } }
     if (kind === 'police' || typeKey === 'yellow-taxi') this.addDecals(car, kind === 'police' ? 'police' : 'taxi');
@@ -641,7 +643,7 @@ class Game {
     const p = this.player;
     for (const c of this.police) c.step(dt);
     for (const c of this.loose) { c.input.throttle = 0; c.input.steer = 0; c.input.brake = 0; c.input.handbrake = 1; c.step(dt); }
-    if (this.state === 'play') p.step(dt);
+    if (this.state === 'play') { p.offRoad = this.city.roadDist ? this.city.roadDist(p.x, p.z) > 3.2 : false; p.step(dt); }
     const dyn = [p, ...this.police, ...this.loose];
     for (const c of dyn) {
       const h = this.resolveWorld(c);
@@ -682,7 +684,7 @@ class Game {
     if (!involvesPlayer && imp > 5 && this.state === 'play' && Math.hypot(x - p.x, z - p.z) < 45) this.audio.crash(imp * 0.55);
     if (involvesPlayer && this.state === 'play') {
       const other = a === p ? b : a;
-      if (imp > 3) { this.shake = Math.min(1.2, this.shake + imp * 0.06); this.audio.crash(imp); this.stats.crashes++; }
+      if (imp > 3) { this.shake = Math.min(1.2, this.shake + imp * 0.06); if (imp > 6) this._camRec = 0.6; this.audio.crash(imp); this.stats.crashes++; }
       if (imp > 9) { this.flash = Math.min(1, imp / 25); }
       if (other && other.kind === 'police' && imp > 4) this.heatProg += 0.05;
     }
@@ -724,7 +726,7 @@ class Game {
   }
 
   // ------------------------------------------------------------ game logic
-  evadeNeed() { return 5 + this.stars * 1.6; }
+  evadeNeed() { return 12 + this.stars * 4; } // CP7: 16 s at 1 star, 32 s at 5 stars, one star at a time (search phase)
   logic(dt) {
     const p = this.player;
     this.runTime += dt; this.timeLeft -= dt;
@@ -928,18 +930,25 @@ class Game {
     const results = this.state === 'results';
     // CP6: GTA/NFS-style chase framing. Raised and pulled back so the whole car sits in the lower-middle of the screen with road ahead;
     // portrait phones (narrow horizontal FOV) get the most extra distance/height.
-    const pk = this.onFoot ? 0 : clamp((1.25 - cam.aspect) / 0.75, 0, 1), cK = this.onFoot ? { d: 1, h: 1, a: 1, f: 0, l: 1 } : { d: lerp(1.18, 1.85, pk), h: lerp(1.3, 2.0, pk), a: lerp(1.6, 2.6, pk), f: lerp(0, 8, pk), l: lerp(1.0, 1.05, pk) };
+    const pk = this.onFoot ? 0 : clamp((1.25 - cam.aspect) / 0.75, 0, 1), cK = this.onFoot ? { d: 1, h: 1, a: 1, f: 0, l: 1 } : { d: lerp(1.18, 1.72, pk), h: lerp(1.25, 1.62, pk), a: lerp(1.6, 2.4, pk), f: lerp(0, 6, pk), l: lerp(1.0, 0.98, pk) };
     this._cK = cK;
     const dist = C.dist * cK.d + speedN * 1.4 + (results ? 4 : 0), hgt = C.height * cK.h + speedN * 0.15 + (results ? 1.5 : 0);
     const tx = p.x - dx * dist, tz = p.z - dz * dist;
     if (!this.camPos || snap) { this.camPos = new THREE.Vector3(tx, hgt, tz); V.look.set(p.x + fx * C.lookAhead * cK.a, C.lookH * cK.l, p.z + fz * C.lookAhead * cK.a); }
-    const k = 1 - Math.exp(-C.lag * dt);
+    // CP7 crash recovery: after a hit the camera re-centres behind the car within ~0.6 s instead of drifting off to the side
+    this._camRec = Math.max(0, (this._camRec || 0) - dt);
+    const k = 1 - Math.exp(-C.lag * (this._camRec > 0 ? 3 : 1) * dt);
     this.camPos.x += (tx - this.camPos.x) * k; this.camPos.z += (tz - this.camPos.z) * k; this.camPos.y += (hgt - this.camPos.y) * Math.min(1, k * 1.5);
     // keep a minimum distance so the car never fills the screen
     let ox = this.camPos.x - p.x, oz = this.camPos.z - p.z, od = Math.hypot(ox, oz);
     const minD = dist * 0.75, maxD = dist * 1.2;
     if (od < minD) { this.camPos.x = p.x + ox / od * minD; this.camPos.z = p.z + oz / od * minD; }
     if (od > maxD) { this.camPos.x = p.x + ox / od * maxD; this.camPos.z = p.z + oz / od * maxD; }
+    { // never let the camera swing more than ~65 deg off the line behind the car (spins, wall hits)
+      ox = this.camPos.x - p.x; oz = this.camPos.z - p.z; od = Math.hypot(ox, oz) || 1;
+      const a0 = Math.atan2(-dx, -dz), a1 = Math.atan2(ox, oz); let da = a1 - a0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      const lim = this._camRec > 0 ? 0.6 : 1.13; if (Math.abs(da) > lim) { const a = a0 + Math.sign(da) * lim; this.camPos.x = p.x + Math.sin(a) * od; this.camPos.z = p.z + Math.cos(a) * od; }
+    }
     // building occlusion pull-in
     let cpx = this.camPos.x, cpz = this.camPos.z;
     this.city.query((p.x + cpx) / 2, (p.z + cpz) / 2, dist, this._q);
@@ -1069,7 +1078,8 @@ class Game {
     sm.autoUpdate = t === 0; sm.needsUpdate = true;
     this.camera.far = t >= 3 ? 1400 : 3000; this.camera.updateProjectionMatrix();
     this.Q.aiCull = t >= 3 ? 70 : t >= 2 ? 85 : 95;
-    const lodD = t >= 2 ? 22 : 36;
+    const lodD = t >= 2 ? 32 : 50;
+    if (this.city && this.city.treeR) { const ph = !!this.Q.direct; this.city.treeR = t >= 3 ? [45, 220] : t >= 2 ? [55, 270] : ph ? [70, 330] : [110, 520]; this.city.updateTrees && this.city.updateTrees(this.player, true); }
     for (const c of this.allCars ? this.allCars() : []) c.root && c.root.traverse((o) => { if (o.isLOD && o.levels[1]) o.levels[1].distance = lodD; });
     if (this.scene.fog && this.scene.fog.density !== undefined) { this._fog0 = this._fog0 ?? this.scene.fog.density; this.scene.fog.density = this._fog0 * (t >= 4 ? 1.6 : 1); }
   }

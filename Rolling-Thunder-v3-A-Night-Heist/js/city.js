@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { instanceModel, MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, NEON_CELLS } from './assets.js?v=cp6';
-import { mulberry32, segAABB, clamp } from './util.js?v=cp6';
+import { instanceModel, MOD_W, FLOOR_H, FAC_COLS, FAC_ROWS, SHOP_W, SHOP_H, NEON_CELLS } from './assets.js?v=cp7';
+import { mulberry32, segAABB, clamp } from './util.js?v=cp7';
 
 export const N = 6;              // blocks per side (inside the drivable grid)
 export const BLOCK = 64;
@@ -52,7 +52,13 @@ export class City {
     });
     // CP6: phones get plain (un-injected) road/marking shaders: nothing custom can fail to compile and drop the road on a mobile GPU
     const plainRoad = !!(this.quality && this.quality.direct);
-    if (plainRoad && b.wet) { this.roadMat.color.setHex(0x4a4a52); this.roadMat.roughness = 0.82; this.roadMat.envMapIntensity = 0.4; }
+    if (plainRoad && b.wet) { // CP7 phone wet look with a stock shader: puddle roughness map + low roughness, so the HDR city lights and the
+      // street lamps actually reflect in the asphalt (no planar reflection pass, nothing custom to compile)
+      const [pc, px] = mkCanvas(256, 256), pr = mulberry32(77); px.fillStyle = 'rgb(150,150,150)'; px.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 70; i++) { const x = pr() * 256, y = pr() * 256, rr = 10 + pr() * 34, g = px.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, 'rgba(25,25,25,0.95)'); g.addColorStop(0.6, 'rgba(40,40,40,0.6)'); g.addColorStop(1, 'rgba(150,150,150,0)'); px.fillStyle = g; for (const ox of [-256, 0, 256]) for (const oy of [-256, 0, 256]) { px.save(); px.translate(ox, oy); px.beginPath(); px.ellipse(x, y, rr * 1.6, rr, 0, 0, 6.28); px.fill(); px.restore(); } }
+      const pt = new THREE.CanvasTexture(pc); pt.wrapS = pt.wrapT = THREE.RepeatWrapping; pt.repeat.copy(t.asphalt.repeat).multiplyScalar(0.25);
+      this.roadMat.roughnessMap = pt; this.roadMat.color.setHex(0x55555e); this.roadMat.roughness = 0.62; this.roadMat.metalness = 0.12; this.roadMat.envMapIntensity = 1.25; this.roadMat.normalScale.set(0.45, 0.45);
+    }
     if (!plainRoad) injectWet(this.roadMat, this.reflUniforms, true, 0.62);
     // CP5: markings stay bright when wet (no wet darkening) and carry a little emissive so they read on phones at night
     this.markMat = new THREE.MeshStandardMaterial({ color: 0xf2f0e8, roughness: b.night ? 0.45 : 0.6, metalness: 0, emissive: 0xf2f0e8, emissiveIntensity: b.night ? 0.32 : 0.14, envMapIntensity: 0.8 });

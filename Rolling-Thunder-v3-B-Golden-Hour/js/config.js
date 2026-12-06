@@ -16,7 +16,7 @@ export const BUILDS = {
     bloom: { strength: 0.7, radius: 0.45, threshold: 1.8 },
     grade: { tint: [0.86, 0.96, 1.16], contrast: 1.12, saturation: 1.06, vignette: 0.5, grain: 0.035, lift: [0.0, 0.004, 0.012] },
     player: { model: 'concept-car', color: 0x6a0812, name: 'Thunder GT-X' },
-    handling: { accel: 15.5, top: 62, brake: 30, grip: 10.5, driftGrip: 3.0, steer: 1.0, oversteer: 0.85, mass: 1.4, nitro: false },
+    handling: { accel: 8.5, top: 62, brake: 11.5, grip: 10.5, driftGrip: 3.0, steer: 1.0, oversteer: 0.85, mass: 1.4, nitro: false },
     camera: { dist: 6.1, height: 1.75, lookH: 1.05, lag: 4.2, fov: 56, fovMax: 76, roll: 0.05, lookAhead: 4.5 },
     smokeColor: [0.32, 0.34, 0.4], skidAlpha: 0.35,
   },
@@ -35,7 +35,7 @@ export const BUILDS = {
     bloom: { strength: 0.35, radius: 0.4, threshold: 2.2 },
     grade: { tint: [1.06, 1.0, 0.9], contrast: 1.08, saturation: 1.08, vignette: 0.42, grain: 0.02, lift: [0.012, 0.006, 0.0] },
     player: { model: 'concept-car', color: 0xd96a00, name: 'Thunder RS' },
-    handling: { accel: 19, top: 66, brake: 32, grip: 6.2, driftGrip: 1.7, steer: 1.15, oversteer: 1.35, mass: 1.0, nitro: true, nitroBoost: 1.5 },
+    handling: { accel: 9.0, top: 66, brake: 12, grip: 6.2, driftGrip: 1.7, steer: 1.15, oversteer: 1.35, mass: 1.0, nitro: true, nitroBoost: 1.5 },
     camera: { dist: 5.6, height: 2.15, lookH: 1.15, lag: 7.5, fov: 60, fovMax: 84, roll: 0.025, lookAhead: 3.5 },
     smokeColor: [0.85, 0.75, 0.66], skidAlpha: 0.45,
   },
@@ -70,8 +70,8 @@ export function getQuality() {
   if (s === 'low' || s === 'high' || s === 'ultra') return s;
   return 'high';
 }
-export const BUILD_VERSION = 'CP6 · 2026-12-05';
-export const ASSET_Q = '?v=cp6';
+export const BUILD_VERSION = 'CP7 · 2026-12-06';
+export const ASSET_Q = '?v=cp7';
 
 export const QUALITY = {
   ultra: { pixelRatio: 2.0, shadowSize: 4096, msaa: 4, reflection: true, reflScale: 0.75, lampLights: 12, sirenLights: 6, traffic: 28, maxCops: 10, policeLod0: true, bloom: true, fxaa: false, smaa: true, gtao: true, lut: true, shafts: true, haze: true, rain: 1.4, particles: 1.4, aiCull: 260 },

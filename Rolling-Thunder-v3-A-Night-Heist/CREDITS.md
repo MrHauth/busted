@@ -1,7 +1,7 @@
 # Busted! — Credits & Licences
 
 Every third-party asset in this build is free for commercial use. Attribution is **required** for the
-OpenStreetMap data (ODbL) and the Khronos Car Concept model (CC BY 4.0); both are credited in-game too.
+OpenStreetMap data (ODbL), the Khronos Car Concept model (CC BY 4.0) and three CC BY sound recordings (listed under Sound).
 
 ## Map data: © OpenStreetMap contributors, ODbL 1.0
 Street layout, building footprints and heights/levels, parks, water, crossings, signals and trees for both districts
@@ -41,26 +41,40 @@ Source: https://tevy.dev. Each `.glb` carries `"copyright": "CC0 1.0, https://te
 
 ## Made in-house for this prototype
 - Building facades, lit windows, neon and shop signs, road markings, minimap, HUD and logo: procedural (canvas/shader)
-- All audio (engine, sirens, tyres, wind, impacts, nitro): synthesised live with the Web Audio API. No samples.
+- UI beeps (menu blips) are the only generated sounds. Everything else you hear is a real recording (see Sound).
 - Game code (physics, traffic and police AI, camera, effects, UI): original.
 
-## Sound (CP5)
-All audio in `assets/audio/` is CC0 / public domain or generated for this game. No attribution is required for any of it; it is
-credited here because it is the right thing to do.
+## Sound (CP7): real recordings
+Every engine, siren, tyre, crash, horn and ambience sound is a real field recording from Freesound.org, used under
+Creative Commons 0 (public domain) or Creative Commons Attribution 4.0. Nothing was bought; no paid pack is included.
+Only the short UI beeps are generated.
 
-| File(s) | What | Source / licence |
-|---|---|---|
-| `eng_v8_*.wav`, `eng_v6_*.wav`, `siren_*.wav` | Layered engine RPM loops (on-throttle / off-throttle, V8 and V6), police wail / yelp / hi-lo sirens | Rendered for this game by `tools/render_audio.py` (numpy additive/physical-model synthesis), CC0 |
-| `amb_tokyo.wav` | Shibuya street ambience (crossing, traffic, crowd) | "Crossroads in Japan", BigSoundBank.com (LaSonotheque), CC0 |
-| `amb_rain.wav` | Rain bed (Tokyo build) | "AMB Rain Loop 1", Kresiek The Furry, OpenGameArt.org, CC0 |
-| `amb_dubai.wav` | Desert / city air bed (Dubai build) | "Wind", BigSoundBank.com, CC0 |
-| `amb_crowd.wav` | Distant promenade crowd (Dubai build) | "Pedestrian Place", BigSoundBank.com, CC0 |
-| `wind.wav` | Wind rush at speed | "Strong Wind #1", BigSoundBank.com, CC0 |
-| `squeal.wav` | Tyre squeal (loop cut from a longer take) | "Tire squeal", BigSoundBank.com (Joseph Sardin), CC0 |
-| `door_open.mp3`, `door_close.mp3` | Car door open / close | "Car_door_SFX", looneybits, OpenGameArt.org, CC0 |
-| `clang1..7.mp3` | Metal clangs (poles, crashes) | "Metal clang sounds", OpenGameArt.org, CC0 |
-| `bellpole.mp3` | Metal pole hit | "Metal Pole/Low Bell Hit", OpenGameArt.org, CC0 |
-| `crash_snap.mp3` | Sharp snap / crack layer | "Crash Collision", qubodup, OpenGameArt.org, CC0 |
+| File(s) in `assets/audio/` | What | Source | Licence |
+|---|---|---|---|
+| `eng_v8_<rpm>_on.mp3`, `eng_v8_<rpm>_off.mp3` (850-5250 rpm) | Player engine: on-load and off-load loops at 10 rpm steps | "Maserati GranTurismo S" by lmartins, https://freesound.org/s/465453/ | CC BY 4.0 |
+| (same) | Player engine, more on-load and off-load material | "Car Engine: Maserati GranTurismo Switch to Sport Mode and Launch" by myeclecticself, https://freesound.org/s/585215/ | CC0 |
+| `traffic_on.mp3`, `traffic_off.mp3` | Traffic car engines | "Car Accelerating Slowly and Decelerating 1" and "... 2 (Engine and Exhaust Mix)" by EvanBoyerman, https://freesound.org/s/755996/ and https://freesound.org/s/755997/ | CC BY 4.0 |
+| `siren_us_wail.mp3` | Police wail (Dubai; slowed and lowered for the Tokyo patrol cars) | "Whelen Wail.wav" by Jefflix, https://freesound.org/s/157867/ | CC0 |
+| `siren_us_yelp.mp3` | Police yelp (Dubai) | "Whelen Yelp.wav" by Jefflix, https://freesound.org/s/157866/ | CC0 |
+| `siren_us_piercer.mp3` | Police piercer (Dubai) | "Whelen Piercer.wav" by Jefflix, https://freesound.org/s/157868/ | CC0 |
+| `siren_jp_hilo.mp3` | Japanese emergency vehicle hi-lo (Tokyo) | "Japan_Siren_Snippets.wav" by RutgerMuller, https://freesound.org/s/613280/ | CC0 |
+| `squeal_loop.mp3`, `squeal_loop2.mp3` | Tyre squeal (light and hard slides) | "Chrysler LHS tire squeal 04" and "... 03 (04-25-2009)" by audible-edge, https://freesound.org/s/71739/ and https://freesound.org/s/71738/ | CC0 |
+| `crash_big1.mp3` | Heavy crash with glass | "Car Crash (with Glass)" by magnuswaker, https://freesound.org/s/592388/ | CC0 |
+| `crash_big2.mp3` | Heavy crash | "Car Crash" by squareal, https://freesound.org/s/237375/ | CC0 |
+| `crash_big3.mp3` | Heavy crash | "G26-15-Car Crash and Tire Squeals.wav" by craigsmith, https://freesound.org/s/438334/ | CC0 |
+| `crash_med1.mp3`, `crash_med2.mp3` | Medium collisions | "Clank Car Crash Collision" and "Collision" by qubodup, https://freesound.org/s/151624/ and https://freesound.org/s/332058/ | CC0 |
+| `horn.mp3` | Car horn | "J1_Car_Horn.mp3" by Iamgiorgio, https://freesound.org/s/371853/ | CC0 |
+| `amb_tokyo_night.mp3` | Tokyo street at night (Build A) | "Tokyo Street Night" by szegvari, https://freesound.org/s/558853/ | CC0 |
+| `amb_tokyo_rain.mp3` | Rainy city street (Build A) | "Rain City Street Cars Mastered" by szegvari, https://freesound.org/s/521244/ | CC0 |
+| `amb_dubai_traffic.mp3` | City traffic and people (Build B) | "Street People Cars City ... Traffic Noise Ambience" by szegvari, https://freesound.org/s/608158/ | CC0 |
+| `amb_dubai_park.mp3` | Zabeel Park, Dubai: birds and city (Build B) | "Park Zaabil in dubai, ambient, city park and birds (4)" by rozhkovkirill, https://freesound.org/s/616375/ | CC0 |
+| `wind.mp3` | Wind rush at speed | "Strong Wind #1", BigSoundBank.com | CC0 |
+| `door_open.mp3`, `door_close.mp3` | Car door | "Car_door_SFX", looneybits, OpenGameArt.org | CC0 |
+| `clang1..7.mp3`, `bellpole.mp3` | Metal clangs, pole hit | "Metal clang sounds" and "Metal Pole/Low Bell Hit", OpenGameArt.org | CC0 |
+| `crash_snap.mp3` | Snap / crack layer | "Crash Collision", qubodup, OpenGameArt.org | CC0 |
 
-Ambience and recordings were cropped, loop-crossfaded, filtered and loudness-matched. Crashes, pole impacts, glass and
-crunch are layered live from these samples plus filtered noise (see `js/audio.js`).
+How the recordings were edited (the CC BY 4.0 "indicate changes" note): the engine loops were made by pitch-tracking the
+recorded rev ramps and time-warping short sections to a constant rpm, then joining them with crossfades into loops.
+The 5250 rpm loops are the 4750 rpm loops raised in pitch. Sirens, squeals and ambiences were cut into seamless
+loops and level-matched. Crashes and the horn were trimmed and faded. All files were re-encoded as MP3. The CP5/CP6 synthesised
+engine and siren files (`tools/render_audio.py`) are no longer used.

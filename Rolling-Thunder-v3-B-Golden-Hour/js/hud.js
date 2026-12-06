@@ -1,4 +1,4 @@
-import { fmtMoney, fmtTime, clamp } from './util.js?v=cp6';
+import { fmtMoney, fmtTime, clamp } from './util.js?v=cp7';
 
 const $ = (id) => document.getElementById(id);
 

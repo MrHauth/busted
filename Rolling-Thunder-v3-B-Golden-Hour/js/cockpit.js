@@ -3,7 +3,7 @@
 // gloved hands + arms on the yoke, paddles, ambient LED trim, windscreen mask for
 // rain/dirt post effect, head bob and g-force lean.
 import * as THREE from 'three';
-import { clamp, damp, lerp } from './util.js?v=cp6';
+import { clamp, damp, lerp } from './util.js?v=cp7';
 
 const TAU = Math.PI * 2;
 

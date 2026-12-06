@@ -1,0 +1,294 @@
+{
+"engine": {
+"rpms": [
+850,
+1250,
+1750,
+2250,
+2750,
+3250,
+3750,
+4250,
+4750,
+5250
+],
+"prefix": "eng_v8_"
+},
+"sounds": {
+"eng_v8_850_on": {
+"file": "eng_v8_850_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_1250_on": {
+"file": "eng_v8_1250_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_1750_on": {
+"file": "eng_v8_1750_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_2250_on": {
+"file": "eng_v8_2250_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_2750_on": {
+"file": "eng_v8_2750_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_3250_on": {
+"file": "eng_v8_3250_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_3750_on": {
+"file": "eng_v8_3750_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_4250_on": {
+"file": "eng_v8_4250_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_4750_on": {
+"file": "eng_v8_4750_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_5250_on": {
+"file": "eng_v8_5250_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.16141
+},
+"eng_v8_850_off": {
+"file": "eng_v8_850_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_1250_off": {
+"file": "eng_v8_1250_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_1750_off": {
+"file": "eng_v8_1750_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_2250_off": {
+"file": "eng_v8_2250_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_2750_off": {
+"file": "eng_v8_2750_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_3250_off": {
+"file": "eng_v8_3250_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_3750_off": {
+"file": "eng_v8_3750_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_4250_off": {
+"file": "eng_v8_4250_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_4750_off": {
+"file": "eng_v8_4750_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"eng_v8_5250_off": {
+"file": "eng_v8_5250_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.16141
+},
+"traffic_on": {
+"file": "traffic_on.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"traffic_off": {
+"file": "traffic_off.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 2.4
+},
+"siren_us_wail": {
+"file": "siren_us_wail.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 5.04696,
+"src": "157867"
+},
+"siren_us_yelp": {
+"file": "siren_us_yelp.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 4.54939,
+"src": "157866"
+},
+"siren_us_piercer": {
+"file": "siren_us_piercer.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 4.48868,
+"src": "157868"
+},
+"siren_jp_hilo": {
+"file": "siren_jp_hilo.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 3.78937,
+"src": "613280"
+},
+"squeal_loop": {
+"file": "squeal_loop.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 4.0,
+"src": "71739"
+},
+"squeal_loop2": {
+"file": "squeal_loop2.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 1.75,
+"src": "71738"
+},
+"crash_big1": {
+"file": "crash_big1.mp3",
+"loop": false,
+"src": "592388"
+},
+"crash_big2": {
+"file": "crash_big2.mp3",
+"loop": false,
+"src": "237375"
+},
+"crash_big3": {
+"file": "crash_big3.mp3",
+"loop": false,
+"src": "438334"
+},
+"crash_med1": {
+"file": "crash_med1.mp3",
+"loop": false,
+"src": "151624"
+},
+"crash_med2": {
+"file": "crash_med2.mp3",
+"loop": false,
+"src": "332058"
+},
+"horn": {
+"file": "horn.mp3",
+"loop": false,
+"src": "371853"
+},
+"amb_tokyo_night": {
+"file": "amb_tokyo_night.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 30.0,
+"src": "558853"
+},
+"amb_tokyo_rain": {
+"file": "amb_tokyo_rain.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 28.0,
+"src": "521244"
+},
+"amb_dubai_park": {
+"file": "amb_dubai_park.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 20.0,
+"src": "616375"
+},
+"amb_dubai_traffic": {
+"file": "amb_dubai_traffic.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 30.0,
+"src": "608158"
+},
+"wind": {
+"file": "wind.mp3",
+"loop": true,
+"pad": 0.1,
+"len": 5.0,
+"src": "BigSoundBank Strong Wind #1"
+},
+"door_open": {
+"file": "door_open.mp3",
+"loop": false
+},
+"door_close": {
+"file": "door_close.mp3",
+"loop": false
+},
+"bellpole": {
+"file": "bellpole.mp3",
+"loop": false
+},
+"crash_snap": {
+"file": "crash_snap.mp3",
+"loop": false
+},
+"clang1": {
+"file": "clang1.mp3",
+"loop": false
+},
+"clang2": {
+"file": "clang2.mp3",
+"loop": false
+},
+"clang3": {
+"file": "clang3.mp3",
+"loop": false
+},
+"clang5": {
+"file": "clang5.mp3",
+"loop": false
+},
+"clang7": {
+"file": "clang7.mp3",
+"loop": false
+}
+}
+}

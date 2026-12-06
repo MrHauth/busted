@@ -1,4 +1,4 @@
-import { clamp, wrapAngle, lerp } from './util.js?v=cp6';
+import { clamp, wrapAngle, lerp } from './util.js?v=cp7';
 
 // ---------------------------------------------------------------------------
 // Civilian traffic: kinematic lane following over the real OSM road graph,
@@ -43,6 +43,7 @@ export class TrafficDriver {
     this.next = { e: pick.e, dir: pick.dir, lane, s: startS };
   }
   update(dt, obstacles) {
+    if (dt > 0) this._dt = dt;
     const car = this.car, C = this.city;
     let target = this.mode === 'turn' ? Math.min(this.vmax, this.sharp ? 6.5 : 11) : this.vmax;
     // slow before sharp junctions / stop at red lights
@@ -79,7 +80,7 @@ export class TrafficDriver {
       h = Math.hypot(tx, tz) > 1e-4 ? Math.atan2(tx, tz) : car.h;
     }
     h = car.h + wrapAngle(h - car.h);
-    car.setKinematic(x, z, h, this.speed);
+    car.setKinematic(x, z, h, this.speed, this._dt || 0.016);
     car.setBrakeLights(target < this.speed - 0.5 || this.speed < 0.3);
   }
 }
@@ -128,7 +129,8 @@ export class PoliceDriver {
     let steer = clamp(err * 2.6, -1, 1);
     let throttle = 1, brake = 0, hb = 0;
     const far = dist > 110;
-    const topMul = far ? 1.18 : 0.92 + heat * 0.035;
+    // CP7 rubber-band: cops close the gap when they fall behind, ease off when right on your bumper
+    const topMul = dist > 110 ? 1.2 : dist > 40 ? lerp(1.0 + heat * 0.03, 1.2, (dist - 40) / 70) : 0.95 + heat * 0.035;
     car.spec.topMul = topMul;
     if (Math.abs(err) > 0.75 && spd > 16) { throttle = 0; brake = 0.8; }
     if (Math.abs(err) > 1.2 && spd > 9) hb = 1;
